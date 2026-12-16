@@ -1,0 +1,97 @@
+FUNCTION_BLOCK "FB_PackCell"
+// Simulation example only. Call every 20 ms in a cyclic task.
+VAR_INPUT
+    PartPresent : BOOL;
+    Clamped : BOOL;
+    RobotDone : BOOL;
+    ScanOK : BOOL;
+    ExitClear : BOOL;
+END_VAR
+VAR_OUTPUT
+    Conveyor : BOOL;
+    Clamp : BOOL;
+    RobotReq : BOOL;
+    ScanReq : BOOL;
+    Release : BOOL;
+    Alarm : BOOL;
+    StepNo : DINT := 10;
+    CycleCount : DINT := 0;
+    ElapsedMs : DINT := 0;
+END_VAR
+VAR
+    TimeoutMs : DINT := 3000;
+    Started : BOOL;
+    Armed : BOOL := TRUE;
+END_VAR
+BEGIN
+IF NOT #Alarm THEN
+    IF #Started THEN
+        #ElapsedMs := #ElapsedMs + 20;
+    END_IF;
+    #Started := TRUE;
+
+    IF (#StepNo >= 20) AND (#StepNo <= 40) AND NOT #PartPresent THEN
+        #Alarm := TRUE;
+    ELSIF ((#StepNo = 30) OR (#StepNo = 40)) AND NOT #Clamped THEN
+        #Alarm := TRUE;
+    END_IF;
+END_IF;
+
+// A high feedback already present on entry must first return low.
+IF NOT #Alarm THEN
+    CASE #StepNo OF
+        10:
+            IF NOT #PartPresent THEN
+                #Armed := TRUE;
+            ELSIF #Armed THEN
+                #StepNo := 20;
+                #ElapsedMs := 0;
+                #Armed := NOT #Clamped;
+            END_IF;
+        20:
+            IF NOT #Clamped THEN
+                #Armed := TRUE;
+            ELSIF #Armed THEN
+                #StepNo := 30;
+                #ElapsedMs := 0;
+                #Armed := NOT #RobotDone;
+            END_IF;
+        30:
+            IF NOT #RobotDone THEN
+                #Armed := TRUE;
+            ELSIF #Armed THEN
+                #StepNo := 40;
+                #ElapsedMs := 0;
+                #Armed := NOT #ScanOK;
+            END_IF;
+        40:
+            IF NOT #ScanOK THEN
+                #Armed := TRUE;
+            ELSIF #Armed THEN
+                #StepNo := 50;
+                #ElapsedMs := 0;
+                #Armed := NOT #ExitClear;
+            END_IF;
+        50:
+            IF NOT #ExitClear THEN
+                #Armed := TRUE;
+            ELSIF #Armed THEN
+                #StepNo := 10;
+                #CycleCount := #CycleCount + 1;
+                #ElapsedMs := 0;
+                #Armed := NOT #PartPresent;
+            END_IF;
+        ELSE
+            #Alarm := TRUE;
+    END_CASE;
+    IF #ElapsedMs >= #TimeoutMs THEN
+        #Alarm := TRUE;
+    END_IF;
+END_IF;
+
+#Conveyor := (#StepNo = 10) AND NOT #Alarm;
+#Clamp := (#StepNo >= 20) AND (#StepNo <= 40) AND NOT #Alarm;
+#RobotReq := (#StepNo = 30) AND #Clamped AND NOT #Alarm;
+#ScanReq := (#StepNo = 40) AND #Clamped AND NOT #Alarm;
+#Release := (#StepNo = 50) AND NOT #Alarm;
+END_FUNCTION_BLOCK

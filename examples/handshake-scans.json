@@ -1,0 +1,40 @@
+[
+  {
+    "inputs": {
+      "Request": true,
+      "Ack": true
+    },
+    "expect": {
+      "Busy": true,
+      "Done": false
+    }
+  },
+  {
+    "inputs": {},
+    "expect": {
+      "Busy": true,
+      "Done": false
+    }
+  },
+  {
+    "inputs": {
+      "Ack": false
+    }
+  },
+  {
+    "inputs": {
+      "Ack": true
+    },
+    "expect": {
+      "Busy": false,
+      "Done": true
+    }
+  },
+  {
+    "inputs": {},
+    "expect": {
+      "Done": false,
+      "Timeout": false
+    }
+  }
+]

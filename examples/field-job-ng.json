@@ -1,0 +1,194 @@
+[
+  {
+    "ts": 1778836200000,
+    "seq": 510,
+    "quality": "good",
+    "io": {},
+    "job": {
+      "operation": "tightener",
+      "command": {
+        "request": false,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22
+      },
+      "feedback": {
+        "ack": false,
+        "done": false,
+        "jobId": 0,
+        "partId": 0,
+        "recipeId": 0,
+        "resultCode": 0,
+        "value": 0
+      }
+    }
+  },
+  {
+    "ts": 1778836200160,
+    "seq": 511,
+    "quality": "good",
+    "io": {},
+    "job": {
+      "operation": "tightener",
+      "command": {
+        "request": true,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22
+      },
+      "feedback": {
+        "ack": false,
+        "done": false,
+        "jobId": 0,
+        "partId": 0,
+        "recipeId": 0,
+        "resultCode": 0,
+        "value": 0
+      }
+    }
+  },
+  {
+    "ts": 1778836200320,
+    "seq": 512,
+    "quality": "good",
+    "io": {},
+    "job": {
+      "operation": "tightener",
+      "command": {
+        "request": true,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22
+      },
+      "feedback": {
+        "ack": true,
+        "done": false,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22,
+        "resultCode": 0,
+        "value": 0
+      }
+    }
+  },
+  {
+    "ts": 1778836200480,
+    "seq": 513,
+    "quality": "good",
+    "io": {},
+    "job": {
+      "operation": "tightener",
+      "command": {
+        "request": true,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22
+      },
+      "feedback": {
+        "ack": true,
+        "done": false,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22,
+        "resultCode": 0,
+        "value": 0
+      }
+    }
+  },
+  {
+    "ts": 1778836200640,
+    "seq": 514,
+    "quality": "good",
+    "io": {},
+    "job": {
+      "operation": "tightener",
+      "command": {
+        "request": true,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22
+      },
+      "feedback": {
+        "ack": false,
+        "done": false,
+        "jobId": 0,
+        "partId": 0,
+        "recipeId": 0,
+        "resultCode": 0,
+        "value": 0
+      }
+    }
+  },
+  {
+    "ts": 1778836200800,
+    "seq": 515,
+    "quality": "good",
+    "io": {},
+    "job": {
+      "operation": "tightener",
+      "command": {
+        "request": true,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22
+      },
+      "feedback": {
+        "ack": false,
+        "done": false,
+        "jobId": 0,
+        "partId": 0,
+        "recipeId": 0,
+        "resultCode": 0,
+        "value": 0
+      }
+    }
+  },
+  {
+    "ts": 1778836200960,
+    "seq": 516,
+    "quality": "good",
+    "io": {},
+    "job": {
+      "operation": "tightener",
+      "command": {
+        "request": true,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22
+      },
+      "feedback": {
+        "ack": false,
+        "done": false,
+        "jobId": 0,
+        "partId": 0,
+        "recipeId": 0,
+        "resultCode": 0,
+        "value": 0
+      }
+    }
+  },
+  {
+    "ts": 1778836201120,
+    "seq": 517,
+    "quality": "good",
+    "io": {},
+    "job": {
+      "operation": "tightener",
+      "command": {
+        "request": false,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22
+      },
+      "feedback": {
+        "ack": false,
+        "done": true,
+        "jobId": 1024,
+        "partId": 88031,
+        "recipeId": 22,
+        "resultCode": 1,
+        "value": 104
+      }
+    }
+  }
+]

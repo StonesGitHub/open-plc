@@ -1,0 +1,560 @@
+[
+  {
+    "ts": 1778807400000,
+    "seq": 400,
+    "quality": "good",
+    "io": {
+      "Conveyor": true,
+      "PartPresent": false,
+      "Clamp": false,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807400200,
+    "seq": 401,
+    "quality": "good",
+    "io": {
+      "Conveyor": true,
+      "PartPresent": false,
+      "Clamp": false,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807400400,
+    "seq": 402,
+    "quality": "good",
+    "io": {
+      "Conveyor": true,
+      "PartPresent": false,
+      "Clamp": false,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807400600,
+    "seq": 403,
+    "quality": "good",
+    "io": {
+      "Conveyor": true,
+      "PartPresent": false,
+      "Clamp": false,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807400800,
+    "seq": 404,
+    "quality": "good",
+    "io": {
+      "Conveyor": true,
+      "PartPresent": false,
+      "Clamp": false,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807401000,
+    "seq": 405,
+    "quality": "good",
+    "io": {
+      "Conveyor": true,
+      "PartPresent": false,
+      "Clamp": false,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807401200,
+    "seq": 406,
+    "quality": "good",
+    "io": {
+      "Conveyor": true,
+      "PartPresent": false,
+      "Clamp": false,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807401400,
+    "seq": 407,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807401600,
+    "seq": 408,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807401800,
+    "seq": 409,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807402000,
+    "seq": 410,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": false,
+      "RobotReq": false,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807402200,
+    "seq": 411,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807402400,
+    "seq": 412,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807402600,
+    "seq": 413,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807402800,
+    "seq": 414,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807403000,
+    "seq": 415,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807403200,
+    "seq": 416,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807403400,
+    "seq": 417,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807403600,
+    "seq": 418,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807403800,
+    "seq": 419,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807404000,
+    "seq": 420,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807404200,
+    "seq": 421,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807404400,
+    "seq": 422,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807404600,
+    "seq": 423,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807404800,
+    "seq": 424,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807405000,
+    "seq": 425,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": false
+    }
+  },
+  {
+    "ts": 1778807405200,
+    "seq": 426,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": true
+    }
+  },
+  {
+    "ts": 1778807405400,
+    "seq": 427,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": true
+    }
+  },
+  {
+    "ts": 1778807405600,
+    "seq": 428,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": true
+    }
+  },
+  {
+    "ts": 1778807405800,
+    "seq": 429,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": true
+    }
+  },
+  {
+    "ts": 1778807406000,
+    "seq": 430,
+    "quality": "good",
+    "io": {
+      "Conveyor": false,
+      "PartPresent": true,
+      "Clamp": true,
+      "Clamped": true,
+      "RobotReq": true,
+      "RobotDone": false,
+      "ScanReq": false,
+      "ScanOK": false,
+      "Release": false,
+      "ExitClear": false,
+      "Alarm": true
+    }
+  }
+]

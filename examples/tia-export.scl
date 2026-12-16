@@ -1,0 +1,38 @@
+FUNCTION_BLOCK "FB_TrayCount"
+TITLE = 电池托盘到位计数
+{ S7_Optimized_Access := 'TRUE' }
+AUTHOR : Training
+FAMILY : DemoEV
+NAME : TrayCnt
+VERSION : 0.1
+// Synthetic SCL for the offline test bench.
+VAR_INPUT
+    Present { ExternalAccessible := 'False'; ExternalVisible := 'False'; ExternalWritable := 'False' } : Bool;
+    Clear : Bool;
+END_VAR
+VAR_OUTPUT
+    Arrived : Bool;
+    Total : DInt := 0;
+    BatchFull : Bool;
+END_VAR
+VAR
+    LastPresent : Bool;
+    Target { S7_SetPoint := 'True' } : DInt := 2;
+END_VAR
+BEGIN
+    REGION 01 托盘到位检测
+        #Arrived := #Present AND NOT #LastPresent;
+        #LastPresent := #Present;
+    END_REGION
+
+    REGION 02 批次计数
+        IF #Clear THEN
+            #Total := 0;
+        ELSIF #Arrived THEN
+            REGION 仅对首次到位计数
+                #Total := #Total + 1;
+            END_REGION
+        END_IF;
+        #BatchFull := #Total >= #Target;
+    END_REGION
+END_FUNCTION_BLOCK

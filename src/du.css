@@ -1,0 +1,145 @@
+.du-meters {
+  padding: 13px 17px 10px;
+  background: linear-gradient(145deg, #f0f6fc, #fafcff);
+  border-bottom: 1px solid #dce5ef;
+  flex: none;
+  font-size: 12px;
+  color: #405570;
+  line-height: 1.25;
+}
+.du-meters .du-data {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.du-meters .du-data:first-child {
+  margin-bottom: 12px;
+}
+.du-data:first-child b {
+  font: 650 15px var(--mono);
+  color: #154d97;
+}
+.du-meters small {
+  font-size: 11px;
+  color: #687c96;
+}
+.du-meters .du-torque {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 6px 0 11px;
+}
+.du-torque > div {
+  background: white;
+  padding: 5px;
+  border: 1px solid #dee7f2;
+  border-radius: 5px;
+  text-align: center;
+}
+.du-torque b {
+  font: 600 15px var(--mono);
+  display: block;
+  margin-top: 1px;
+}
+.du-meters .ok {
+  color: #008263;
+  background: #e7f8f2;
+  border-color: #bfe9dc;
+}
+.du-meters .ng,
+.du-meters.ng .du-verdict {
+  color: #b72822;
+  background: #ffede8;
+  border-color: #f7d4cc;
+}
+.du-meters.ng .du-val {
+  color: #b72822;
+}
+.du-val {
+  font: 650 16px var(--mono);
+  color: #007b91;
+  margin-left: 3px;
+}
+.du-verdict {
+  font-size: 11px;
+  color: #2263ab;
+  background: #e2eefc;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.du-meters svg {
+  display: block;
+  width: 100%;
+  height: 39px;
+  margin-top: 4px;
+}
+.du-meters .du-label {
+  font-size: 10px;
+  color: #66778b;
+}
+.du-label span:last-child {
+  color: #9a5c0f;
+}
+.du-signals .search {
+  margin: 8px 13px 2px;
+}
+.du-signals .signal {
+  height: clamp(28px, 3.55vh, 42px);
+}
+.du-signals .group,
+.du-signals .table-header {
+  height: 28px;
+}
+.du-guide.loss .demo-copy span {
+  color: #a23220;
+  font-weight: 550;
+}
+.du-guide.passed .demo-copy span {
+  color: #00775b;
+  font-weight: 550;
+}
+.du-brief {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  background: #f4f8fc;
+  border-radius: 7px;
+  margin: 12px 0;
+  padding: 14px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 680px) {
+  header:has(.du-link) .brand {
+    font-size: 0;
+    margin: 0;
+  }
+  header:has(.du-link) .project span {
+    max-width: 19vw;
+  }
+}
+@media (max-width: 930px) {
+  .desk aside:has(.du-signals) {
+    height: 810px;
+  }
+}
+@media (max-height: 800px) and (min-width: 931px) {
+  .du-meters {
+    padding: 7px 12px;
+  }
+  .du-meters .du-data:first-child {
+    margin-bottom: 6px;
+  }
+  .du-meters .du-torque {
+    margin: 4px 0 6px;
+  }
+  .du-torque > div {
+    padding: 3px;
+  }
+  .du-meters svg {
+    height: 26px;
+  }
+  .du-signals .search {
+    margin: 4px 10px;
+  }
+}

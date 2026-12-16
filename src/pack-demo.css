@@ -1,0 +1,137 @@
+.demo-guide {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  min-height: 49px;
+  padding: 8px 18px;
+  border-bottom: 1px solid #dbe7f5;
+  background: #f2f7ff;
+  font-size: 12px;
+}
+.demo-guide.loss {
+  background: #fff6ef;
+  border-color: #f5d7c4;
+}
+.demo-guide.passed {
+  background: #edf9f4;
+  border-color: #caebde;
+}
+.demo-guide button {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.demo-build,
+.demo-copy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.demo-build {
+  color: #067856;
+  white-space: nowrap;
+  padding-right: 14px;
+  border-right: 1px solid #cedaea;
+  font-weight: 550;
+}
+.demo-copy {
+  color: #475d7b;
+  flex: 1;
+  gap: 10px;
+  flex-wrap: wrap;
+  line-height: 1.5;
+}
+.demo-copy b {
+  color: #195cc2;
+  white-space: nowrap;
+}
+.demo-guide.loss b {
+  color: #b43b18;
+}
+.demo-guide.passed b {
+  color: #087550;
+}
+.demo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  font-size: 13px;
+  color: #215ac0;
+  font-weight: 530;
+  white-space: nowrap;
+}
+.demo-link svg {
+  width: 16px;
+  height: 16px;
+}
+.demo-link:hover {
+  text-decoration: underline;
+}
+@media (max-width: 1240px) {
+  .demo-guide {
+    padding: 7px 10px;
+    gap: 8px;
+  }
+  .demo-copy {
+    gap: 3px 7px;
+  }
+  .demo-guide button svg {
+    display: none;
+  }
+}
+@media (max-width: 930px) {
+  .demo-guide {
+    flex-wrap: wrap;
+  }
+  .desk .bench.demo-bench {
+    height: max(675px, 90dvh);
+  }
+  .demo-link svg {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .demo-link {
+    font-size: 11px;
+  }
+  .demo-guide {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 5px;
+    min-height: 66px;
+  }
+  .demo-build {
+    border: 0;
+    padding: 0;
+  }
+  .demo-copy {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .demo-guide button {
+    height: 25px;
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  .desk .bench.demo-bench {
+    height: 640px;
+  }
+  header .demo-file {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  header:has(.demo-link) {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  header:has(.demo-link) .brand {
+    font-size: 15px;
+    margin: 0;
+  }
+  header:has(.demo-link) .project span {
+    max-width: 25vw;
+  }
+}
