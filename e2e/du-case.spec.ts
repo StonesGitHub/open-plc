@@ -1,0 +1,41 @@
+import { test, expect } from '@playwright/test'
+test('从上海 DU 影像建立工件，区分卡死和断线，拦截气密异常后同号复测', async ({ page }) => {
+  test.setTimeout(60000)
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const stage = page.locator('.cap-stage')
+  const values = stage.locator('.cap-signals b')
+  const request = page.waitForResponse('**/api/import')
+  await page.goto('/?demo=tesla-du')
+  expect(await (await request).json()).toMatchObject({ filename: 'DU-SH.zip' })
+  await click('按轮廓生成三维简模')
+  await expect(stage.locator('canvas')).toBeVisible()
+  await expect(values).toHaveText(['1', '0', '0', '0', '0'])
+  await page.getByLabel('DU 影像逐拍回看').fill('90')
+  await expect(values).toHaveText(['1', '60', '1', '1', '0'])
+  await click('运行案例')
+  await expect(stage).toContainText('已放行 1 件', { timeout: 12000 })
+  for (const [name, x] of [
+    ['夹具卡死', '0'],
+    ['到位断线', '60'],
+  ]) {
+    await click(name)
+    await click('查看结果')
+    await expect(stage).toContainText('故障 22')
+    await expect(values).toHaveText(['0', x, '0', '0', '0'])
+  }
+  await click('气密超限')
+  await click('运行案例')
+  await expect(stage).toContainText('故障 41', { timeout: 12000 })
+  await expect(stage).toContainText('56 / 30 Pa')
+  await expect(values).toHaveText(['0', '60', '1', '0', '0'])
+  if (process.env.DU_SCREENSHOT) await page.screenshot({ path: process.env.DU_SCREENSHOT })
+  await click('同号复测')
+  await page.getByLabel('DU 影像逐拍回看').fill('320')
+  await expect(values.last()).toHaveText('1')
+  await click('运行案例')
+  await expect(stage).toContainText('已放行 1 件')
+  await expect(stage).toContainText('18 / 30 Pa')
+  await expect(stage).toContainText('DU-2402')
+  await click('返回调试')
+  await expect(page.getByLabel('特斯拉 DU 影像案例')).toBeVisible()
+})

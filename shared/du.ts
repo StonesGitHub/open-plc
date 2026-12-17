@@ -172,20 +172,16 @@ export function duInstruments(
   const fault = slot('FaultCode', 'VAR_OUTPUT', 'DINT')
   const tightenDuration = Math.max(periodMs, delays.RobotDone)
   const testDuration = Math.max(periodMs, delays.ScanOK)
-  let serial = firstSerial,
-    tightening = 0,
-    testing = 0
-  function sample(prev?: Frame, recorded?: DuFrame) {
+  let serial = firstSerial
+  function sample(activeMs: Readonly<Settings['delays']>, prev?: Frame, recorded?: DuFrame) {
+    const { RobotDone: tightening, ScanOK: testing } = activeMs
     // ExitClear closes the current item. Its serial and measurements remain
     // visible on that scan, until the next conveyor interval begins.
     const completed = prev?.cycles ?? 0
     if (!prev || prev.step === 10) {
-      tightening = testing = 0
       memory[decay] = 0
       for (const i of torqueSlots) memory[i] = 0
     }
-    if (prev?.io.RobotReq) tightening += periodMs
-    if (prev?.io.ScanReq) testing += periodMs
     serial = recorded === undefined ? firstSerial + completed : recorded?.serial
     if (!dint(serial) || serial < 1) throw Error('DU 工件序列号超出正 DINT 范围')
     if (recorded !== undefined) {
@@ -202,13 +198,13 @@ export function duInstruments(
       })
       return
     }
-    if (prev?.io.RobotReq) {
+    if (tightening) {
       torqueSlots.forEach((index, axis) => {
         if (tightening * 4 >= tightenDuration * (axis + 1))
           memory[index] = nominal[(axis + serial - 1) % 4]
       })
     }
-    if (prev?.io.ScanReq) {
+    if (testing) {
       const target = ngEvery > 0 && (completed + 1) % ngEvery === 0 ? rejectPa : passPa
       // First half fills and stabilizes the part. The second half measures decay.
       const progress = Math.max(0, Math.min(testDuration, 2 * testing - testDuration))

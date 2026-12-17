@@ -1,0 +1,55 @@
+.capture-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+}
+.capture-input .ci-pick,
+.capture-input .ci-time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.capture-input .ci-pick span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.capture-input .ci-pick span,
+.capture-input .ci-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+.capture-input .ci-time input {
+  flex: 1;
+  min-width: 0;
+}
+.capture-input .ci-frame {
+  position: relative;
+  overflow: hidden;
+  justify-self: center;
+  max-width: 100%;
+  border-radius: 5px;
+  background: var(--panel);
+}
+.capture-input .ci-frame canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 280px;
+  width: auto;
+  height: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+.capture-input .ci-box {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--green);
+  background: #07976f25;
+  box-shadow: 0 0 0 1800px #09172766;
+}
+.capture-input .ci-size {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}

@@ -1,3 +1,4 @@
+import { createAxis, type AxisConfig } from './axis.ts'
 import { periodMs } from './iec.ts'
 import {
   inputs,
@@ -145,7 +146,11 @@ function inputRecord<T>(get: (input: Input) => T) {
 
 /** Signal-level plant. Elapsed time only accrues while an actuator is commanded.
  * Missing/forced feedback modifies what the PLC sees, not the physical state. */
-export function plant(settings: Settings) {
+export function plant(settings: Settings, axis?: ReturnType<typeof createAxis>) {
+  return createPlant(settings, axis).sample
+}
+
+function createPlant(settings: Settings, axis?: ReturnType<typeof createAxis>) {
   const delay = { ...settings.delays }
   const missing = new Set(settings.missing)
   const dropEvery = inputRecord((k) => settings.dropEvery?.[k] ?? 0)
@@ -160,16 +165,16 @@ export function plant(settings: Settings) {
     activeMs[key] = active ? activeMs[key] + period : 0
     return active && activeMs[key] >= delay[key]
   }
-  return (io: Frame['io'], overrides: Overrides, cycle: number) => {
+  function sample(io: Frame['io'], overrides: Overrides, cycle: number) {
     if (done('PartPresent', io.Conveyor && !tray)) tray = true
     const exit = done('ExitClear', io.Release)
     if (exit) tray = false
-    const clamped = done('Clamped', io.Clamp && tray)
+    const clamped = axis ? axis.advance(io.Clamp) : done('Clamped', io.Clamp && tray)
     const physical = {
       PartPresent: tray,
       Clamped: clamped,
-      RobotDone: done('RobotDone', io.RobotReq && clamped),
-      ScanOK: done('ScanOK', io.ScanReq && clamped),
+      RobotDone: done('RobotDone', io.RobotReq && tray && clamped),
+      ScanOK: done('ScanOK', io.ScanReq && tray && clamped),
       ExitClear: exit,
     }
     return inputRecord((k) => {
@@ -179,10 +184,13 @@ export function plant(settings: Settings) {
       return value ?? (!missing.has(k) && !dropped && physical[k])
     })
   }
+  // Instruments and completion signals share the same physical clock, before overrides.
+  return { sample, activeMs }
 }
 
-function instantiate(program: Program, settings: Settings): Simulation {
-  const feedback = plant(settings)
+function instantiate(program: Program, settings: Settings, config?: AxisConfig): Simulation {
+  const axis = config && createAxis(config)
+  const feedback = createPlant(settings, axis)
   const { slot } = program
   const inputSlots = inputRecord((k) => slot(settings.du ? duPins[k] : k, 'VAR_INPUT', 'BOOL'))
   const outputSlots = outputs.map((k) => slot(settings.du ? duPins[k] : k, 'VAR_OUTPUT', 'BOOL'))
@@ -193,7 +201,7 @@ function instantiate(program: Program, settings: Settings): Simulation {
   function scan(sensors: Record<Input, boolean>, previous?: Frame, measured?: DuFrame): Frame {
     for (const key of inputs) memory[inputSlots[key]] = sensors[key]
     if (measured !== undefined && !du) throw Error('仅 DU 工位可回放气密及扭矩测量')
-    du?.sample(previous, measured)
+    du?.sample(feedback.activeMs, previous, measured)
     program.execute(memory)
     const io = { ...sensors } as Frame['io']
     outputs.forEach((k, i) => {
@@ -207,6 +215,7 @@ function instantiate(program: Program, settings: Settings): Simulation {
       cycles: memory[cycles] as number,
       elapsed: previous?.step === current ? previous.elapsed + period : 0,
       ...(du && { du: du.read() }),
+      ...(axis && { positionMm: axis.positionMm }),
     })
   }
   let frame = scan(inputRecord(() => false))
@@ -218,7 +227,7 @@ function instantiate(program: Program, settings: Settings): Simulation {
     advance(overrides = {}, measured) {
       if (stopped) throw Error('解释器已因运行错误停止，请修正源码并复位')
       try {
-        frame = scan(feedback(frame.io, overrides, frame.cycles + 1), frame, measured)
+        frame = scan(feedback.sample(frame.io, overrides, frame.cycles + 1), frame, measured)
         return frame
       } catch (error) {
         stopped = true
@@ -228,8 +237,8 @@ function instantiate(program: Program, settings: Settings): Simulation {
   }
 }
 
-export function createSimulation(source: string, settings: Settings): Simulation {
-  return instantiate(parseST(source), settings)
+export function createSimulation(source: string, settings: Settings, axis?: AxisConfig): Simulation {
+  return instantiate(parseST(source), settings, axis)
 }
 
 type Scenario = {

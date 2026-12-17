@@ -5,6 +5,7 @@ import { jobSource } from '../shared/job-code.ts'
 import { Jobs } from './Jobs.tsx'
 import { isJobSource, sampledJob } from '../shared/job-engine.ts'
 import type { JobRecord } from '../shared/job-contract.ts'
+import { CaptureLab } from './CaptureLab.tsx'
 import { Sil } from './Sil.tsx'
 import type { Snapshot } from '../shared/workspace.ts'
 import { Line } from './Line.tsx'
@@ -65,6 +66,7 @@ import {
   loadDemo,
   packLink,
   demoRequested,
+  photoDemo,
   demoFile,
   demoCode,
   duLink,
@@ -187,7 +189,9 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
   const sim = useRef(first.sim),
     [trace, setTrace] = useState(first.trace),
     [error, setError] = useState(first.error)
-  const [lab, setLab] = useState<'line' | 'block' | 'sil'>()
+  const [lab, setLab] = useState<'line' | 'block' | 'sil' | 'capture' | undefined>(
+    demo && photoDemo ? 'capture' : undefined,
+  )
   const [jobRecord, setJobRecord] = useState<JobRecord>()
   const [attachment, setAttachment] = useState<Snapshot>()
   const [page, setPage] = useState<Page>(
@@ -198,7 +202,7 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
   const [role, setRole] = useState(status.member?.role ?? roles[0]),
     tech = role === roles[1]
   const [agent, setAgent] = useState(false),
-    [playing, setPlaying] = useState(!!demo),
+    [playing, setPlaying] = useState(!!demo && !photoDemo),
     [speed, setSpeed] = useState(1)
   const [focus, setFocus] = useState<Input>(),
     [overrides, setOverrides] = useState<Overrides>({})
@@ -753,6 +757,7 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
             onClose={() => setLab(undefined)}
           />
         )}
+        {lab === 'capture' && <CaptureLab key={s.id} station={s} onClose={() => setLab(undefined)} />}
         {lab === 'sil' && (
           <Sil
             station={s}
@@ -813,6 +818,19 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
                     <code>{clock(frame.tick)}</code>
                   </div>
                   <div className="grow" />
+                  {!history && !error && (
+                    <button
+                      aria-label={frame.du ? '特斯拉 DU 影像案例、奥迪电驱与大众整车' : '影像建模'}
+                      title={frame.du ? '特斯拉与奥迪 DU 案例、大众生产影像' : '影像建模'}
+                      onClick={() => {
+                        setPlaying(false)
+                        setLab('capture')
+                      }}
+                    >
+                      <Boxes />
+                      <span>{frame.du ? 'DU 影像案例' : '影像建模'}</span>
+                    </button>
+                  )}
                   {!frame.du && (
                     <button
                       aria-label="虚拟 PLC"

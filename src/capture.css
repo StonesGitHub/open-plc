@@ -1,0 +1,180 @@
+.cap-lab {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  overflow: auto;
+  accent-color: var(--blue);
+}
+.cap-top,
+.cap-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cap-top {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.cap-top strong {
+  font-size: 15px;
+}
+.cap-top select {
+  max-width: 100%;
+}
+.cap-top small,
+.cap-line > :last-child {
+  margin-left: auto;
+}
+.cap-lab small {
+  display: block;
+}
+.cap-lab a {
+  color: var(--blue);
+  text-decoration: none;
+}
+.cap-lab a:hover {
+  text-decoration: underline;
+}
+.cap-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: min(35%, 400px) minmax(0, 1fr);
+  min-height: 0;
+}
+.cap-form {
+  padding: 18px 20px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.cap-form > .cap-line,
+.cap-fields {
+  margin: 14px 0;
+}
+.cap-form > .cap-line:first-child {
+  margin-top: 0;
+}
+.cap-form hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 20px 0;
+}
+.cap-fields {
+  display: flex;
+  gap: 10px;
+}
+.cap-fields label {
+  min-width: 0;
+}
+.cap-fields input,
+.capture-input .ci-size input {
+  width: 100%;
+  height: 33px;
+  display: block;
+  margin-top: 5px;
+}
+.cap-empty {
+  margin: auto;
+  padding: 24px;
+  color: var(--muted);
+}
+.cap-stage:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px;
+  overflow: auto;
+  min-width: 0;
+}
+.cap-preview img,
+.cap-preview video {
+  width: 100%;
+  flex: 1;
+  min-height: 180px;
+  object-fit: contain;
+  background: var(--panel);
+  border-radius: 6px;
+}
+.cap-preview p {
+  margin: 0;
+}
+.cap-view.scene {
+  min-height: 275px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.cap-signals {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cap-signals > div {
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+}
+.cap-signals b {
+  display: block;
+  font: 600 18px/1.6 var(--mono);
+  color: var(--ink);
+}
+.cap-signals b[data-on='true'] {
+  color: var(--green);
+}
+.cap-line input[type='range'] {
+  flex: 1;
+  min-width: 70px;
+}
+.cap-error,
+.capture-input [role='alert'] {
+  color: #c94036;
+}
+.du-photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+.du-photos a {
+  position: relative;
+  align-self: center;
+}
+.du-photos img,
+.du-photos svg {
+  display: block;
+  width: 100%;
+}
+.du-photos svg {
+  position: absolute;
+  inset: 0;
+}
+.du-modes {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+@media (max-width: 900px) {
+  .cap-grid {
+    display: block;
+  }
+  .cap-form,
+  .cap-stage:not([hidden]) {
+    overflow: visible;
+    padding: 14px;
+  }
+  .cap-form {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .cap-view.scene {
+    min-height: 340px;
+  }
+  .cap-signals {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

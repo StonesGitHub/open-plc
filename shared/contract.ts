@@ -23,6 +23,7 @@ export type Settings = {
   du?: DuSettings
 }
 export type Frame = {
+  positionMm?: number // Physical clamp position in the optional single-axis experiment.
   tick: number // 20ms per tick, begins at 0
   io: Record<Signal, boolean>
   forced?: Overrides

@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { CircleCheck, RefreshCw, RotateCcw, Wrench, ScanSearch } from 'lucide-react'
 import { createSimulation } from '../shared/engine.ts'
+import { caseManifest } from '../shared/du-case.ts'
 import { validateStation, type Station, type Project } from '../shared/workspace.ts'
 import type { Frame } from '../shared/contract.ts'
 import { api } from './lib.ts'
@@ -9,8 +10,9 @@ import './pack-demo.css'
 export const packLink = '/?demo=pack'
 export const duLink = '/?demo=du'
 const choice = new URLSearchParams(location.search).get('demo')
-const isDu = choice === 'du'
-export const demoCode = isDu ? 'DU-01' : 'EV-PACK-01'
+export const photoDemo = choice === 'tesla-du' || choice === 'ev'
+const isDu = choice === 'du' || photoDemo
+export const demoCode = photoDemo ? 'DU-SH' : isDu ? 'DU-01' : 'EV-PACK-01'
 export const demoFile = '/demo/' + demoCode + '.zip'
 export const demoRequested = isDu || choice === 'pack'
 const configFile = isDu ? 'OP40.json' : 'ST-20.json'
@@ -20,9 +22,18 @@ export async function loadDemo(): Promise<Station> {
   const response = await fetch(demoFile)
   if (!response.ok) throw Error('示例工程未找到')
   const blob = await response.blob()
-  const manifest = unzipSync(new Uint8Array(await blob.arrayBuffer()), {
-    filter: (e) => e.name === configFile && e.originalSize <= 64000,
-  })[configFile]
+  const files = unzipSync(new Uint8Array(await blob.arrayBuffer()), {
+    filter: (e) =>
+      (e.name === configFile || (photoDemo && e.name === 'case.json')) && e.originalSize <= 64000,
+  })
+  if (
+    photoDemo &&
+    (!files['case.json'] ||
+      JSON.stringify(JSON.parse(strFromU8(files['case.json']))) !== JSON.stringify(caseManifest))
+  ) {
+    throw Error('影像工程与当前版本的轮廓、素材或扫描参数不一致，请重新生成 DU-SH.zip')
+  }
+  const manifest = files[configFile]
   if (!manifest) throw Error('示例工程没有工位配置')
   const station = JSON.parse(strFromU8(manifest)) as Station
   validateStation(station)
