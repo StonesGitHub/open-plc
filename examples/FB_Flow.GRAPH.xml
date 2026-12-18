@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic topology-only fixture. No transition logic. -->
+<Document>
+  <SW.Blocks.FB ID="0">
+    <AttributeList><Name>FB_Flow</Name><ProgrammingLanguage>GRAPH</ProgrammingLanguage></AttributeList>
+    <ObjectList>
+      <SW.Blocks.CompileUnit ID="1">
+        <AttributeList>
+          <NetworkSource>
+            <Graph xmlns="http://www.siemens.com/automation/Openness/SW/NetworkSource/Graph/v1">
+              <Sequence>
+                <Steps>
+                  <Step Number="1" Name="等待" Init="true" />
+                  <Step Number="5" Name="夹紧" Init="false" />
+                </Steps>
+                <Transitions>
+                  <Transition Number="1" Name="工件到位" />
+                  <Transition Number="2" Name="复位" />
+                </Transitions>
+                <Connections>
+                  <Connection>
+                    <NodeFrom><StepRef Number="1" /></NodeFrom>
+                    <NodeTo><TransitionRef Number="1" /></NodeTo>
+                    <LinkType>Direct</LinkType>
+                  </Connection>
+                  <Connection>
+                    <NodeFrom><TransitionRef Number="1" /></NodeFrom>
+                    <NodeTo><StepRef Number="5" /></NodeTo>
+                    <LinkType>Direct</LinkType>
+                  </Connection>
+                  <Connection>
+                    <NodeFrom><StepRef Number="5" /></NodeFrom>
+                    <NodeTo><TransitionRef Number="2" /></NodeTo>
+                    <LinkType>Direct</LinkType>
+                  </Connection>
+                  <Connection>
+                    <NodeFrom><TransitionRef Number="2" /></NodeFrom>
+                    <NodeTo><StepRef Number="1" /></NodeTo>
+                    <LinkType>Jump</LinkType>
+                  </Connection>
+                </Connections>
+              </Sequence>
+            </Graph>
+          </NetworkSource>
+          <ProgrammingLanguage>GRAPH</ProgrammingLanguage>
+        </AttributeList>
+      </SW.Blocks.CompileUnit>
+    </ObjectList>
+  </SW.Blocks.FB>
+</Document>

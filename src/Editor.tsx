@@ -31,6 +31,7 @@ import type { Frame, ScenarioResult, Vendor } from '../shared/contract.ts'
 import { createSimulation, defaultSettings, defaultSource, toTcPou } from '../shared/engine.ts'
 import { api, err, freshStation, saveFile } from './lib.ts'
 import { TiaBlocks } from './TiaBlocks.tsx'
+import { GraphPreview, TiaCatalog, TiaFolder } from './TiaCatalog.tsx'
 import { Diagram } from './Diagram.tsx'
 import { draw, emptyBlock } from '../shared/diagram.ts'
 
@@ -621,7 +622,11 @@ export function ProjectPane({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const [path, setPath] = useState('')
-  const blocks = useMemo(() => p?.sources.map((v) => ({ ...v, info: blockInfo(v.text) })) ?? [], [p])
+  const blocks = useMemo(
+    () =>
+      p?.sources.filter((v) => !v.fromDatabase).map((v) => ({ ...v, info: blockInfo(v.text) })) ?? [],
+    [p],
+  )
   const selected = blocks.find((b) => b.path === path)
   const drafts = p ? stations.filter((v) => v.project?.id === p.id && v.id !== s.id && v.source) : []
   useEffect(() => {
@@ -630,7 +635,8 @@ export function ProjectPane({
       api<Project>('project/' + s.project.id)
         .then((proj) => {
           setP(proj)
-          setPath(proj.sources.find((v) => v.path === s.path)?.path ?? proj.sources[0]?.path ?? '')
+          const files = proj.sources.filter((v) => !v.fromDatabase)
+          setPath(files.find((v) => v.path === s.path)?.path ?? files[0]?.path ?? '')
         })
         .catch((e) => setError(err(e)))
         .finally(() => setBusy(false))
@@ -646,14 +652,15 @@ export function ProjectPane({
       form.append('file', file)
       const p = await api<Project>('import', form)
       setP(p)
-      setPath(p.sources.find((v) => blockInfo(v.text))?.path ?? p.sources[0]?.path ?? '')
+      const files = p.sources.filter((v) => !v.fromDatabase)
+      setPath(files.find((v) => blockInfo(v.text))?.path ?? files[0]?.path ?? '')
     } catch (e) {
       setError(err(e))
     } finally {
       setBusy(false)
     }
   }
-  function open(project: Project, file: string | undefined, source: string) {
+  function open(project: Project, file: string | undefined, source: string, format?: string) {
     const suffix = project.tiaBlock ? ' · ' + project.tiaBlock.block : ''
     const copy = freshStation(project.vendor)
     load({
@@ -663,7 +670,10 @@ export function ProjectPane({
       name: (suffix ? project.filename.slice(0, 38) + suffix : file || project.filename).slice(-80),
       ...sourceProfile(copy, source, true),
       vendor: project.vendor,
-      project: { ...project, diagramFormat: project.sources.find((v) => v.path === file)?.format },
+      project: {
+        ...project,
+        diagramFormat: format ?? project.sources.find((v) => v.path === file)?.format,
+      },
       path: file,
       source,
       jobConfig: undefined,
@@ -672,15 +682,32 @@ export function ProjectPane({
   }
   return (
     <>
-      <p>
-        导入博途工程（AP、ZAP、SCL）或 TwinCAT 工程（工程归档、TcPOU、ST），也可选择完整工程
-        ZIP。支持部分博途 LAD 块 XML 和 PLCopen LD / SFC 文件。原件保存在本机，限 128 MiB。
+      <p hidden={!!p?.tiaPrograms}>
+        选择博途归档（ZAP、ZIP）、PEData.plf 或 TwinCAT 工程。也支持 SCL、ST、TcPOU、博途 LAD XML 和
+        PLCopen LD / SFC。文件保存在本机，限 128 MiB。
       </p>
-      <label className="drop">
-        <Import />
-        选择工程或程序块
-        <input type="file" disabled={busy || tech} onChange={(e) => inspect(e.target.files?.[0])} />
-      </label>
+      <div className={p?.tiaPrograms ? 'tia-replace' : ''}>
+        <label className="drop">
+          <Import />
+          选择工程或程序块
+          <input
+            type="file"
+            disabled={busy || tech}
+            onChange={(e) => {
+              inspect(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+        </label>
+        <TiaFolder
+          disabled={busy || tech}
+          inspect={inspect}
+          error={(msg) => {
+            setError(msg)
+            setP(undefined)
+          }}
+        />
+      </div>
       {error && <p className="bad">{error}</p>}
       {busy && <p>正在识别工程…</p>}
       {p && (
@@ -701,10 +728,23 @@ export function ProjectPane({
           )}
           <details>
             <summary>
-              {p.names.length} 个工程文件 · SHA256 {p.digest.slice(0, 12)}
+              {p.names.length} 个已识别文件 · SHA256 {p.digest.slice(0, 12)}
             </summary>
             <pre>{p.digest + '\n' + p.names.join('\n')}</pre>
           </details>
+          {p.tiaPrograms && (
+            <TiaCatalog
+              key={p.id}
+              programs={p.tiaPrograms}
+              sources={p.sources}
+              initial={s.project?.id === p.id ? s.path : undefined}
+              disabled={tech}
+              open={(v) => open(p, v.path, v.text)}
+            />
+          )}
+          {p.tiaSequences?.map((graph, i) => (
+            <GraphPreview key={i} graph={graph} />
+          ))}
           {p.notes.map((t, i) => (
             <p className="warning" key={i}>
               {t}
@@ -715,8 +755,13 @@ export function ProjectPane({
               key={p.id}
               id={p.id}
               ready={ready}
-              open={({ item, source }) => {
+              open={({ item, source, graphic }) => {
                 const { plc, groups, block } = item
+                if (graphic) {
+                  if (graphic.text)
+                    open(p, [plc, ...groups, block].join('/') + '.xml', graphic.text, graphic.format)
+                  return
+                }
                 open(
                   { ...p, tiaBlock: { plc, groups, block } },
                   [plc, ...groups, block].join('/') + '.scl',
@@ -725,7 +770,7 @@ export function ProjectPane({
               }}
             />
           )}
-          {!!p.sources.length && (
+          {!!blocks.length && (
             <label>
               选择程序块
               <select value={path} onChange={(e) => setPath(e.target.value)}>
@@ -743,10 +788,12 @@ export function ProjectPane({
           <p>
             {path
               ? '在新工位打开所选块，保留原工位。可在编辑器点击「工程块」继续选择其他块。'
-              : '仅打开原工程时编辑器为空，可单独编译原始工程。'}
+              : p.buildable
+                ? '仅打开原工程时编辑器为空，可单独编译原始工程。'
+                : '仅打开原工程时编辑器为空，可从「工程块」继续选块。'}
           </p>
           <button
-            className={p.vendor === 'tia' && p.buildable && ready ? '' : 'primary'}
+            className={p.tiaPrograms || (p.vendor === 'tia' && p.buildable && ready) ? '' : 'primary'}
             disabled={tech}
             onClick={() =>
               open(p, path || undefined, p.sources.find((v) => v.path === path)?.text ?? '')

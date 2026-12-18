@@ -15,7 +15,8 @@
     "format": "prettier --write src server shared tests scripts e2e *.ts bridge/*.ts",
     "member:issue": "node scripts/issue-member.ts",
     "package:station": "node scripts/package-station.ts",
-    "demo:lab": "npm run build && node scripts/demo-lab.ts"
+    "demo:lab": "npm run build && node scripts/demo-lab.ts",
+    "setup:tia": "node scripts/setup-tia.ts"
   },
   "dependencies": {
     "express": "^5.3.0",

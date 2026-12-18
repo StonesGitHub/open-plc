@@ -15,6 +15,7 @@ namespace Siemens.Engineering
 {
     public enum TiaPortalMode { WithoutUserInterface }
     public enum ProjectOpenMode { Primary, Secondary }
+    public enum ExportOptions { None, WithDefaults }
     public interface IEngineeringServiceProvider { T GetService<T>() where T : class; }
 
     public sealed class TiaPortal : IDisposable
@@ -114,7 +115,7 @@ namespace Siemens.Engineering.SW
         }
     }
 
-    public enum ProgrammingLanguage { SCL, LAD, STL, DB }
+    public enum ProgrammingLanguage { SCL, LAD, GRAPH, STL, DB }
 
     public class Block
     {
@@ -123,6 +124,15 @@ namespace Siemens.Engineering.SW
         public bool? Locked = false;
         public bool IsKnowHowProtected => Locked ?? throw new InvalidOperationException("Missing protection state");
         public Block(string name) => Name = name;
+        public void Export(FileInfo path, ExportOptions options)
+        {
+            if (IsKnowHowProtected || path.Extension != ".xml" || path.Exists ||
+                options != ExportOptions.WithDefaults ||
+                (ProgrammingLanguage != ProgrammingLanguage.LAD && ProgrammingLanguage != ProgrammingLanguage.GRAPH))
+                throw new InvalidOperationException();
+            TiaPortal.Calls.Add("Export " + options + " " + Name);
+            File.WriteAllText(path.FullName, "<Document>" + Name + "</Document>");
+        }
     }
 
     public sealed class SourceBlock : Block, IGenerateSource

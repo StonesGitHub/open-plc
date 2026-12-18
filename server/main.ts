@@ -10,7 +10,8 @@ import { mkdirSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { resolve } from 'node:path'
 import { createServer } from 'node:http'
-import { inspect } from './importer.ts'
+import { inspect, stationGraphic } from './importer.ts'
+import { inspectProject } from './tia-offline.ts'
 import { compileVendor, vendorReady, requestTiaSources } from './vendor.ts'
 import { checkTiaQuery } from '../bridge/protocol.ts'
 import { fieldStatus, startField } from './field.ts'
@@ -76,17 +77,17 @@ app.post('/api/lab', async (req, res) => {
   if (!res.destroyed) res.json(record)
 })
 app.post('/api/propose', async (req, res) => res.json(await propose(req.body)))
-app.post('/api/import', upload.single('file'), (req, res) => {
+app.post('/api/import', upload.single('file'), async (req, res) => {
   if (!req.file) throw Error('需要上传文件')
   const name = Buffer.from(req.file.originalname, 'latin1').toString('utf8')
-  const p = inspect(name, req.file.buffer)
+  const p = await inspectProject(name, req.file.buffer)
   db.prepare('INSERT OR IGNORE INTO projects VALUES(?,?,?)').run(p.id, p.filename, req.file.buffer)
   res.json(p)
 })
-app.get('/api/project/:id', (req, res) => {
+app.get('/api/project/:id', async (req, res) => {
   const row = db.prepare('SELECT * FROM projects WHERE id=?').get(req.params.id)
   if (!row) throw Error('本机未保存此工程，请重新导入')
-  res.json(inspect(String(row.name), Buffer.from(row.data as Uint8Array)))
+  res.json(await inspectProject(String(row.name), Buffer.from(row.data as Uint8Array)))
 })
 app.post('/api/sil', async (req, res) => {
   const controller = new AbortController()
@@ -110,7 +111,10 @@ app.post('/api/tia-sources', async (req, res) => {
   const query = checkTiaQuery(req.body.query)
   const { vendor, filename, bytes } = storedPackage(req.body.id)
   if (vendor !== 'tia') throw Error('仅读取 TIA V20 工程')
-  res.json(await requestTiaSources({ filename, bytes }, query))
+  const result = await requestTiaSources({ filename, bytes }, query)
+  if (result.action === 'read' && result.item.language !== 'SCL')
+    return res.json({ ...result, graphic: stationGraphic(result.source, result.item) })
+  res.json(result)
 })
 app.post('/api/build', async (req, res) => {
   const { id, source, target } = req.body

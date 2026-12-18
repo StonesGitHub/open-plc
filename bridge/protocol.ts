@@ -80,7 +80,7 @@ function tiaItem(value: unknown): TiaItem {
     language.length > 64 ||
     /[\x00-\x1f\x7f-\x9f]/.test(language) ||
     typeof readable !== 'boolean' ||
-    (readable && language !== 'SCL') ||
+    (readable && (!['SCL', 'LAD', 'GRAPH'].includes(language) || note !== '')) ||
     !text(note) ||
     note.length > 1024
   )
@@ -113,10 +113,12 @@ export function checkTiaReply(value: unknown, query: TiaQuery): TiaReply {
   ) {
     const item = tiaItem(value.item)
     if (!item.readable || targetKey(item) !== targetKey(query))
-      throw Error('TIA 回执与请求的可读 SCL 块不匹配')
+      throw Error('TIA 回执与请求的可读块不匹配')
     const { source } = value
     if (!text(source) || !source.trim() || Buffer.byteLength(source) > MAX_SOURCE)
-      throw Error('TIA 返回的 SCL 必须是非空 UTF-8 文本且不能超过 1 MiB')
+      throw Error('TIA 返回内容必须是非空 UTF-8 文本且不能超过 1 MiB')
+    if (item.language !== 'SCL' && (!/^\s*</.test(source) || /<!DOCTYPE/i.test(source)))
+      throw Error('TIA 图形块需要无文档类型声明的 XML')
     return { action: 'read', item, source }
   }
   throw Error('TIA 只读回执与请求操作不符')

@@ -246,6 +246,18 @@ function Rung({ ctx, network, n }: { ctx: Context; network: Network; n: number }
   )
 }
 
+export function LadderPreview({ source }: { source: string }) {
+  const d = useMemo(() => draw(source), [source])
+  const ctx = { d, tech: true, edit: () => {} }
+  return (
+    <div className="lad-preview" aria-label="离线逻辑预览">
+      {d.networks.map((network, i) => (
+        <Rung key={i} ctx={ctx} network={network} n={i + 1} />
+      ))}
+    </div>
+  )
+}
+
 // Only associate coils with an explicit step comparison in a conjunction.
 // Other conditions on these coils can still block them, as shown in LAD.
 function related(term: Term, chart: Chart, label: number): boolean | undefined {

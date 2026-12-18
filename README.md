@@ -18,7 +18,7 @@ npm run dev
 ## 从空白工程或已有工程开始图形开发
 
 - **新建工程**　选择博途或 TwinCAT，直接在梯形图中搭触点和线圈，或从 GRAPH 初始步开始添加转移和动作。
-- **导入工程**　从原包选择可解析的功能块，或在原包下关联空白块。已有草稿可从「工程块」继续编辑。
+- **导入工程**　博途选择完整 ZAP、ZIP 或 AP 所在的工程文件夹。源码安装先运行 `npm run setup:tia` 配置[离线读取器](docs/tia-offline.md)。选择 PLC 和块后，确认打开整块还是单个网络。已有草稿可从「工程块」继续编辑。
 - **在图上验证**　打开「离线监测」，切换输入，单步查看当前工步和输出。变量表支持中文说明。需要文本时切换到「源码」。
 
 [图形开发步骤、截图和格式限制](docs/graphical-development.md) · [博途 LAD 示例](examples/FB_Motor.LAD.xml) · [PLCopen SFC 示例](examples/FB_Feed.SFC.xml)
@@ -83,7 +83,7 @@ npm run dev
 |---|---|---|
 | [图形开发](docs/graphical-development.md) | 梯形图串并联、顺序步与转移、变量说明、离线单步。支持部分博途 LAD XML 和 PLCopen LD / SFC | 工作区以单个功能块为单位，导出 SCL、ST 或 ST 主体的 TcPOU。原生 GRAPH、复杂图形及硬件组态仍需厂商工具 |
 | 对话开发 | 规则提案、代码差异、独立测试、显式应用与撤销。可配置对话模型 | 本地规则覆盖示例工位、握手、计数、消抖、三类定时器及追溯任务。通用自然语言需要配置受信模型，已用模拟响应测试服务协议 |
-| 工程导入 | 解析 SCL、ST、TcPOU 主体，识别 TIA 工程入口和归档、TwinCAT 项目、解决方案和完整 ZIP | 原始包保存在 SQLite。[博途只读块清单与 SCL 导出](docs/tia-sources.md)需 V20 工程站验收。单个项目入口无法恢复所有依赖，浏览器不反编译专有二进制 |
+| 工程导入 | [博途离线读取](docs/tia-offline.md)可查看 PLC、程序块、变量与网络，支持部分 LAD 和 SCL 副本。支持 TwinCAT 工程包和 ST、TcPOU | 已上传文件保存在 SQLite。[V20 工程站导出 SCL、LAD 和 GRAPH](docs/tia-sources.md)需现场验收 |
 | 厂商编译 | Windows 桥可请求 TIA V20 Openness、TwinCAT 3 XAE DTE，区分原工程与带候选代码的副本 | [部署与验收](docs/bridge.md)。当前完成协议测试、.NET 工程副本检查和交叉构建。两套授权工具的实际编译待工程站验证 |
 | 虚拟调试 | 20 ms 确定性扫描、BOOL/DINT/TIME 单块、TON/TOF/TP 与边沿检测、五步托盘闭环、断点式首报暂停、输入强制、故障注入、波形、CSV 与激励回放 | [解释器支持范围](docs/simulation.md)。未嵌入 PLCSIM Advanced、TwinCAT 原生运行时或机器人厂商控制器 |
 | 虚拟 PLC 联调 | 生成 SCL 或 TcGVL/TcPOU 测试副本，支持设备闭环、记录重放、离线任务、在线桥、逐拍差异与交接 | [PLCSIM Advanced](docs/sil-siemens.md) 与 [TwinCAT Usermode](docs/sil-twincat.md) 适配器已交叉构建，尚待授权环境实测。只驱动专用仿真工程中的 BOOL/DINT 托盘块 |

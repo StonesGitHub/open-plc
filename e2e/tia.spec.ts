@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeHandler } from '../bridge/host.ts'
@@ -41,6 +41,8 @@ test('TIA 原包校验、跨 PLC 搜索、保护块、只读预览、重载和�
   const target = { plc: 'PLC_02', groups: ['装配线', '托盘'], block: 'FB_PackCell' }
   const item = { ...target, language: 'SCL', readable: true, note: '' }
   const source = defaultSource('tia')
+  const lad = { ...item, plc: 'PLC_01', language: 'LAD', block: 'FB_Motor' }
+  const graph = { ...item, plc: 'PLC_01', language: 'GRAPH', block: 'FB_Flow' }
   const fixture = createServer(
     makeHandler(
       token,
@@ -55,10 +57,24 @@ test('TIA 原包校验、跨 PLC 搜索、保护块、只读预览、重载和�
           return {
             action: 'catalog',
             items: [
+              lad,
+              graph,
               { ...item, plc: 'PLC_01' },
               item,
               { ...item, block: 'Protected', readable: false, note: '受保护' },
             ],
+          }
+        if (job.query.block === lad.block)
+          return {
+            action: 'read',
+            item: lad,
+            source: await readFile('examples/FB_Motor.LAD.xml', 'utf8'),
+          }
+        if (job.query.block === graph.block)
+          return {
+            action: 'read',
+            item: graph,
+            source: await readFile('examples/FB_Flow.GRAPH.xml', 'utf8'),
           }
         return { action: 'read', item, source }
       },
@@ -97,6 +113,16 @@ test('TIA 原包校验、跨 PLC 搜索、保护块、只读预览、重载和�
     await upload(p)
     await button(p, '读取博途块清单').click()
     await expect(p.getByRole('button', { name: /Protected/ })).toBeDisabled()
+    await p.locator('.tia-list button').filter({ hasText: 'FB_Flow' }).click()
+    await expect(p.getByLabel('博途 GRAPH 步序')).toContainText('夹紧')
+    await expect(button(p, '在新工位打开此块')).toHaveCount(0)
+    await p.locator('.tia-list button').filter({ hasText: 'FB_Motor' }).click()
+    await expect(p.getByLabel('离线逻辑预览')).toBeVisible()
+    await expect(button(p, '保存博途 XML')).toBeVisible()
+    expect(queries.splice(1).map((q) => q.action === 'read' && q.block)).toEqual([
+      graph.block,
+      lad.block,
+    ])
     await p.getByLabel('搜索博途块').fill('plc_02')
     await expect(p.locator('.tia-list button')).toHaveCount(2)
     await p.locator('.tia-list button').filter({ hasText: 'FB_PackCell' }).click()

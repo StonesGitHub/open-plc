@@ -2,6 +2,7 @@
 // missing wire, execute an expression from an XML attribute or discard a block.
 import { parseST } from '../shared/st.ts'
 import type { Vendor } from '../shared/contract.ts'
+import type { TiaSequence } from '../shared/workspace.ts'
 
 type Xml = Record<string, unknown>
 type Element = {
@@ -10,7 +11,7 @@ type Element = {
   name?: string
   inverted?: boolean
 }
-type Graphic = { vendor: Vendor; format: string; text?: string; error?: string }
+type Graphic = { vendor: Vendor; format: string; text?: string; error?: string; sequence?: TiaSequence }
 
 function requireValue(ok: unknown, message = '图元、参数或连线不受支持'): asserts ok {
   if (!ok) throw Error(message)
@@ -354,6 +355,62 @@ function tcDeclaration(pou: Xml) {
   }
   return decl
 }
+// Siemens GRAPH is a sequence of named nodes and explicit connections.
+// Show the actual topology, never infer guards, actions or a scan order.
+function tiaSequence(block: Xml): TiaSequence {
+  const attr = node(block.AttributeList)
+  const units = list(node(block.ObjectList)['SW.Blocks.CompileUnit'])
+  requireValue(units.length === 1, '仅支持单个 GRAPH 编译单元')
+  const graph = node(node(node(units[0].AttributeList).NetworkSource).Graph)
+  const seq = node(graph.Sequence)
+  const nodes = new Map<string, TiaSequence['nodes'][number]>()
+  for (const [tag, prefix] of [
+    ['Step', 'S'],
+    ['Transition', 'T'],
+    ['Branch', 'B'],
+  ]) {
+    const collection = seq[tag === 'Branch' ? 'Branches' : tag + 's']
+    if (!collection || (typeof collection === 'string' && !collection.trim())) continue
+    for (const item of list(node(collection)[tag])) {
+      const key = prefix + id(item['@_Number'])
+      requireValue(!nodes.has(key) && nodes.size < 1024, 'GRAPH 节点重复或数量超限')
+      const name = item['@_Name'] ?? item['@_Type'] ?? ''
+      requireValue(typeof name === 'string')
+      nodes.set(key, { id: key, label: name, initial: flag(item['@_Init']), links: [] })
+    }
+  }
+  requireValue(
+    [...nodes.keys()].some((k) => k.startsWith('S')),
+    '缺少 GRAPH 工步',
+  )
+  function endpoint(raw: unknown) {
+    const ref = node(raw)
+    requireValue(Object.keys(ref).filter((k) => k !== '#text').length === 1, 'GRAPH 端点有歧义')
+    if (ref.EndConnection !== undefined) return 'END'
+    for (const [tag, prefix] of [
+      ['StepRef', 'S'],
+      ['TransitionRef', 'T'],
+      ['BranchRef', 'B'],
+    ]) {
+      if (ref[tag] === undefined) continue
+      const key = prefix + id(node(ref[tag])['@_Number'])
+      requireValue(nodes.has(key), 'GRAPH 连接引用未知节点')
+      return key
+    }
+    throw Error('GRAPH 包含未知端点')
+  }
+  const connections = list(node(seq.Connections).Connection)
+  requireValue(connections.length && connections.length <= 4096)
+  for (const edge of connections) {
+    const from = nodes.get(endpoint(edge.NodeFrom))
+    const branch = node(edge.NodeFrom).BranchRef
+    const port = branch ? id(node(branch)['@_Out']) : ''
+    requireValue(from && typeof edge.LinkType === 'string')
+    from.links.push({ target: endpoint(edge.NodeTo), kind: edge.LinkType, port })
+  }
+  return { name: String(attr.Name), nodes: Array.from(nodes.values()) }
+}
+
 export function graphicImport(parsed: Xml): Graphic | undefined {
   const document = parsed.Document as Xml | undefined
   const tia = document?.['SW.Blocks.FB']
@@ -366,6 +423,10 @@ export function graphicImport(parsed: Xml): Graphic | undefined {
   let format = tia ? '博途 LAD' : 'PLCopen LD'
   try {
     let text: string
+    if (tia && node(node(tia).AttributeList).ProgrammingLanguage === 'GRAPH') {
+      format = '博途 GRAPH'
+      return { vendor, format, sequence: tiaSequence(node(tia)) }
+    }
     if (tia) text = tiaBlock(node(tia))
     else {
       const pou = tc ?? node(node(node(node(parsed.project).types).pous).pou)

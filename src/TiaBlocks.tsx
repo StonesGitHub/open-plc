@@ -1,9 +1,14 @@
 import { useState } from 'react'
 import { ListTree, FileCode2 } from 'lucide-react'
 import type { TiaItem, TiaReply, TiaQuery } from '../bridge/protocol.ts'
-import { api, err } from './lib.ts'
+import { api, err, saveFile } from './lib.ts'
+import { GraphPreview } from './TiaCatalog.tsx'
+import { LadderPreview } from './Diagram.tsx'
+import type { TiaSequence } from '../shared/workspace.ts'
 
-type Exported = Extract<TiaReply, { action: 'read' }>
+type Exported = Extract<TiaReply, { action: 'read' }> & {
+  graphic?: { format: string; text?: string; sequence?: TiaSequence; error?: string }
+}
 const location = (b: TiaItem) => [b.plc, ...b.groups, b.block].join(' / ')
 
 export function TiaBlocks({
@@ -49,7 +54,7 @@ export function TiaBlocks({
       </button>
       <p className="muted">
         {ready
-          ? '只读操作会把原包发送至已配置的工程站。受保护块和非 SCL 块仅显示清单。'
+          ? '只读操作会把原包发送至已配置的 V20 工程站。支持 SCL、LAD 和 GRAPH，受保护块仅显示清单。'
           : '未配置 Windows 编译桥。连接已授权的博途 V20 工程站后可读取块。'}
       </p>
       {catalog && matches && (
@@ -100,13 +105,26 @@ export function TiaBlocks({
       {selection && (
         <>
           <b>{location(selection.item)}</b>
-          <pre>
-            {selection.source.slice(0, 3600)}
-            {selection.source.length > 3600 && '\n… 预览已截断，打开可查看完整源码'}
-          </pre>
-          <button className="primary" onClick={() => open(selection)}>
-            在新工位打开此块
-          </button>
+          {selection.graphic ? (
+            <>
+              {selection.graphic.sequence && <GraphPreview graph={selection.graphic.sequence} />}
+              {selection.graphic.text && <LadderPreview source={selection.graphic.text} />}
+              {selection.graphic.error && <p className="warning">{selection.graphic.error}</p>}
+              <button onClick={() => saveFile(selection.item.block + '.xml', selection.source)}>
+                保存博途 XML
+              </button>
+            </>
+          ) : (
+            <pre>
+              {selection.source.slice(0, 3600)}
+              {selection.source.length > 3600 && '\n… 预览已截断，打开可查看完整源码'}
+            </pre>
+          )}
+          {(selection.item.language === 'SCL' || selection.graphic?.text) && (
+            <button className="primary" onClick={() => open(selection)}>
+              在新工位打开此块
+            </button>
+          )}
         </>
       )}
     </section>

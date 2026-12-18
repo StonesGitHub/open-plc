@@ -87,12 +87,18 @@ internal sealed partial class Tia
 
     private static string Reason(object block, string language, Type canGenerate)
     {
-        if (language != "SCL") return "仅支持 SCL 程序块";
+        if (language != "SCL" && language != "LAD" && language != "GRAPH")
+            return "仅支持 SCL、LAD 和 GRAPH 程序块";
         try
         {
             if ((bool)((dynamic)block).IsKnowHowProtected) return "块受专有技术保护";
         }
         catch (Exception) { return "无法确认块保护状态"; }
+        if (language != "SCL")
+            return block.GetType().GetMethods().Any(m => m.Name == "Export" &&
+                m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType == typeof(FileInfo) &&
+                m.GetParameters()[1].ParameterType.FullName == "Siemens.Engineering.ExportOptions")
+                ? "" : "此块不支持 XML 导出";
         return canGenerate.IsInstanceOfType(block) ? "" : "此块不支持生成外部源";
     }
 
@@ -166,23 +172,34 @@ internal sealed partial class Tia
 
     private string Export(Item item, string dir)
     {
-        string path = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".scl");
+        bool xml = item.language != "SCL";
+        string title = xml ? "图形块 XML" : "SCL 源码";
+        string path = Path.Combine(dir, Guid.NewGuid().ToString("N") + (xml ? ".xml" : ".scl"));
         try
         {
-            try { Generate(item, new FileInfo(path)); }
+            try
+            {
+                if (xml)
+                {
+                    Type options = TypeOf("ExportOptions");
+                    var export = item.Block.GetType().GetMethod("Export", new[] { typeof(FileInfo), options });
+                    export.Invoke(item.Block, new object[] { new FileInfo(path), Enum.Parse(options, "WithDefaults") });
+                }
+                else Generate(item, new FileInfo(path));
+            }
             catch (Exception)
             {
-                throw new InvalidDataException("TIA V20 在只读模式下未能生成此块，请检查权限和块状态，或在 TIA 手动导出 SCL");
+                throw new InvalidDataException("TIA V20 在只读模式下未能生成此块，请检查权限和块状态，或在 TIA 手动导出" + title);
             }
-            if (new FileInfo(path).Length > SourceLimit + 3) throw new InvalidDataException("SCL 源码超过 1 MiB");
+            if (new FileInfo(path).Length > SourceLimit + 3) throw new InvalidDataException(title + "超过 1 MiB");
             byte[] bytes = File.ReadAllBytes(path);
             int start = bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf ? 3 : 0;
-            if (bytes.Length - start > SourceLimit) throw new InvalidDataException("SCL 源码超过 1 MiB");
+            if (bytes.Length - start > SourceLimit) throw new InvalidDataException(title + "超过 1 MiB");
             string source;
             try { source = StrictUtf8.GetString(bytes, start, bytes.Length - start); }
-            catch (DecoderFallbackException) { throw new InvalidDataException("SCL 源码需要 UTF-8 编码"); }
+            catch (DecoderFallbackException) { throw new InvalidDataException(title + "需要 UTF-8 编码"); }
             if (source.Contains("\0") || String.IsNullOrWhiteSpace(source.Trim('\uFEFF')))
-                throw new InvalidDataException("SCL 源码为空或含空字节");
+                throw new InvalidDataException(title + "为空或含空字节");
             return source;
         }
         finally { File.Delete(path); }

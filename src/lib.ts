@@ -66,7 +66,13 @@ export const freshStation = (vendor: Vendor = 'tia'): Station => ({
 })
 export const cleanStation = (s: Station): Station => ({
   ...s,
-  project: s.project && { ...s.project, sources: [], names: [] },
+  project: s.project && {
+    ...s.project,
+    sources: [],
+    names: [],
+    tiaPrograms: undefined,
+    tiaSequences: undefined,
+  },
 })
 export function parseStation(s: Station): Station {
   validateStation(s)

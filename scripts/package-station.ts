@@ -51,6 +51,7 @@ for (const path of [
   'shared/st.ts',
   'shared/tia-view.ts',
   'shared/iec.ts',
+  'shared/axis.ts',
   'shared/engine.ts',
   'shared/du.ts',
   'shared/workspace.ts',

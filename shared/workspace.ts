@@ -29,14 +29,53 @@ export function address(vendor: Vendor, signal: Signal) {
     input = i < 5
   return vendor === 'tia' ? '%' + (input ? 'I' : 'Q') + '0.' + (input ? i : i - 5) : 'GVL.' + signal
 }
+export type TiaSequence = {
+  name: string
+  nodes: {
+    id: string
+    label: string
+    initial: boolean
+    links: { target: string; kind: string; port: string }[]
+  }[]
+}
+export type TiaPart = {
+  uid: number
+  name: string
+  instance: string
+  options: string[]
+  pins: { name: string; out: boolean; links: string[] }[]
+}
+export type TiaNetwork = {
+  number: number
+  title: string
+  lines: string[]
+  parts: TiaPart[]
+  path?: string
+}
+export type TiaProgram = {
+  name: string
+  cpu: string
+  tags: { name: string; address: string; type: string }[]
+  dbs: string[]
+  blocks: {
+    name: string
+    kind: string
+    language: string
+    reason?: string
+    networks: TiaNetwork[]
+    path?: string
+  }[]
+}
 export type Project = {
   id: string
   vendor: Vendor
   filename: string
   digest: string
   names: string[]
-  sources: { path: string; text: string; format?: string }[]
+  sources: { path: string; text: string; format?: string; fromDatabase?: boolean }[]
   diagramFormat?: string
+  tiaPrograms?: TiaProgram[]
+  tiaSequences?: TiaSequence[]
   notes: string[]
   buildable: boolean
   tiaBlock?: { plc: string; groups: string[]; block: string }

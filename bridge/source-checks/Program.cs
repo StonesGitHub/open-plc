@@ -26,6 +26,7 @@ static JsonElement Run(object query, bool zap = false, bool candidate = false)
         Tia.Synthetic().Read(dir);
         Check(File.ReadAllBytes(file).SequenceEqual(original), "Input archive was modified");
         Check(!Directory.EnumerateFiles(dir, "*.scl", SearchOption.AllDirectories).Any(), "SCL file leaked");
+        Check(!Directory.EnumerateFiles(dir, "*.xml", SearchOption.AllDirectories).Any(), "XML file leaked");
         byte[] bytes = File.ReadAllBytes(Path.Combine(dir, "report.json"));
         Check(bytes.Length <= 4 * 1024 * 1024, "Oversized report");
         using var doc = JsonDocument.Parse(bytes);
@@ -107,7 +108,19 @@ Console.WriteLine("PASS 3  ambiguous matches fail closed and unrelated paths rem
 nested.Blocks.Add(new SourceBlock("Locked") { Locked = true });
 nested.Blocks.Add(new SourceBlock("Missing") { Locked = null });
 nested.Blocks.Add(new Block("Unsupported"));
-foreach (var lang in new[] { ProgrammingLanguage.LAD, ProgrammingLanguage.STL, ProgrammingLanguage.DB })
+foreach (var lang in new[] { ProgrammingLanguage.LAD, ProgrammingLanguage.GRAPH })
+{
+    var graphical = new Block(lang.ToString()) { ProgrammingLanguage = lang };
+    nested.Blocks.Add(graphical);
+    var path = Select("Line-A", lang.ToString(), "电驱", "M1");
+    Check(Run(path).GetProperty("source").GetString() == "<Document>" + lang + "</Document>");
+    Check(Calls.Count == 5 && Calls[2] == "Export WithDefaults " + lang);
+    graphical.Locked = true;
+    Fail(path, "受专有技术保护");
+    Check(!Calls.Any(c => c.StartsWith("Export ")));
+}
+Console.WriteLine("PASS    read-only LAD and GRAPH XML exports and protected blocks");
+foreach (var lang in new[] { ProgrammingLanguage.STL, ProgrammingLanguage.DB })
 {
     nested.Blocks.Add(new SourceBlock(lang.ToString()) { ProgrammingLanguage = lang });
     Fail(Select("Line-A", lang.ToString(), "电驱", "M1"), "仅支持 SCL");
