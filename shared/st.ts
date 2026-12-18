@@ -17,8 +17,47 @@ export type Variable = Readonly<{ name: string; index: number; type: Type; scope
 type Token = { text: string; line: number; offset: number; marker?: TiaMarker }
 export type Value = boolean | number
 type Statement = (memory: Value[]) => void
-type Expression = { type: Type; read: (memory: Value[]) => Value }
+// Source ranges belong to validated operations, not to text matches in comments.
+// The editor can patch one operand without reprinting the rest of a vendor block.
+export type Span = { start: number; end: number }
+type Expression = {
+  type: Type
+  read: (memory: Value[]) => Value
+  name?: string
+  literal?: number
+  op?: string
+  left?: Term
+  right?: Term
+}
+export type Term = Span & Expression
+export type Write = Span & { kind: 'write'; dest: Variable; operand: Span; value: Term }
+export type Call = Span & {
+  kind: 'call'
+  name: string
+  block: string
+  input: Term
+  pt?: Term
+  outputs: string[]
+}
+export type Branch = { test?: Term; rows: Row[] }
+export type Choice = Span & { label: number; rows: Row[] }
+export type Sequence = Span & {
+  kind: 'case'
+  selector: Term
+  choices: Choice[]
+  otherwise?: Row[]
+  tail: number
+}
+export type Row = Write | Call | Sequence | (Span & { kind: 'if'; branches: Branch[] })
+export type Layout = {
+  rows: Row[]
+  sections: Partial<Record<Scope, Span>>
+  fields: Map<string, { nameEnd: number; initial?: Span }>
+  declarationsEnd: number
+  bodyEnd: number
+}
 export interface Program {
+  layout: Layout
   name: string
   quotedName: boolean
   usesIec: boolean
@@ -166,6 +205,11 @@ function calculate(op: string, left: Value, right: Value, line: number): Value {
 
 export function parseST(source: string): Program {
   const tokens = lex(source)
+  const layout: Layout = { rows: [], sections: {}, fields: new Map(), declarationsEnd: 0, bodyEnd: 0 }
+  const previousEnd = () => {
+    const t = tokens[position - 1]
+    return t.marker?.end ?? t.offset + t.text.length
+  }
   const regions: TiaMarker[] = []
   let tiaMetadata = false
   const vars = new Map<string, Variable>()
@@ -249,10 +293,15 @@ export function parseST(source: string): Program {
     expect('}')
   }
   function declaration(scope: Scope) {
+    const start = token().offset
     position++
     while (!accept('END_VAR')) {
       const names = [identifier()]
-      while (accept(',')) names.push(identifier())
+      const ends = [previousEnd()]
+      while (accept(',')) {
+        names.push(identifier())
+        ends.push(previousEnd())
+      }
       if (tia && peek() === '{') {
         if (names.length !== 1) error('带 TIA 属性的变量请单独声明')
         attributes(false)
@@ -284,6 +333,7 @@ export function parseST(source: string): Program {
           fail(tokens[position - 1].line, '仿真仅支持 BOOL、DINT、TIME、标准定时器与边沿检测块')
         if (tag === 'TIME') usesIec = true
         const init = accept(':=')
+        const initialStart = init ? token().offset : previousEnd()
         const value =
           tag === 'BOOL'
             ? init
@@ -294,10 +344,17 @@ export function parseST(source: string): Program {
                 ? literalTime()
                 : integer()
               : 0
-        for (const name of names) add(name, tag, scope, value)
+        for (const [i, name] of names.entries()) {
+          add(name, tag, scope, value)
+          layout.fields.set(name, {
+            nameEnd: ends[i],
+            initial: names.length === 1 ? { start: initialStart, end: previousEnd() } : undefined,
+          })
+        }
       }
       expect(';')
     }
+    layout.sections[scope] = { start, end: tokens[position - 1].offset }
     accept(';')
   }
   function check(expr: Expression, type: Type, line: number) {
@@ -337,20 +394,23 @@ export function parseST(source: string): Program {
     }
     if (/^\d+$/.test(op) || (op === '-' && /^\d+$/.test(tokens[position + 1].text))) {
       const value = integer()
-      return { type: 'DINT', read: () => value }
+      return { type: 'DINT', literal: value, read: () => value }
     }
     if (accept('NOT') || accept('-') || accept('+')) {
       const arg = expression(depth + 1, 8)
       check(arg, op === 'NOT' ? 'BOOL' : 'DINT', line)
-      if (op === 'NOT') return { type: 'BOOL', read: (m) => !arg.read(m) }
-      return op === '-' ? { type: 'DINT', read: (m) => dint(-Number(arg.read(m)), line) } : arg
+      if (op === 'NOT') return { type: 'BOOL', op, right: arg, read: (m) => !arg.read(m) }
+      return op === '-'
+        ? { type: 'DINT', read: (m) => dint(-Number(arg.read(m)), line) }
+        : { type: arg.type, read: arg.read }
     }
-    const { index, type } = variable()
-    return { type, read: (m) => m[index] }
+    const { index, type, name } = variable()
+    return { type, name, read: (m) => m[index] }
   }
-  function expression(depth = 0, minimum = 1): Expression {
+  function expression(depth = 0, minimum = 1): Term {
     if (depth > 24) error('表达式嵌套超过 24 层')
-    let result = atom(depth)
+    const start = token().offset
+    let result: Term = { ...atom(depth), start, end: previousEnd() }
     let chain = 0
     while ((priority.get(peek()) ?? 0) >= minimum) {
       if (++chain > 64) error('单个表达式过长')
@@ -358,7 +418,7 @@ export function parseST(source: string): Program {
         line = token().line,
         level = priority.get(op)!
       position++
-      const left = result
+      const left: Term = result
       const right = expression(depth + 1, level + 1)
       const time = left.type === 'TIME'
       if (time) {
@@ -366,6 +426,11 @@ export function parseST(source: string): Program {
       } else if (level !== 4) check(left, level <= 3 ? 'BOOL' : 'DINT', line)
       check(right, left.type, line)
       result = {
+        start,
+        end: previousEnd(),
+        op,
+        left,
+        right,
         type: level <= 5 ? 'BOOL' : time ? 'TIME' : 'DINT',
         read: (m) => {
           const value = calculate(op, left.read(m), right.read(m), line)
@@ -381,36 +446,60 @@ export function parseST(source: string): Program {
     const test = expression()
     check(test, 'BOOL', line)
     expect('THEN')
-    return test.read
+    return test
   }
-  function ifStatement(depth: number): Statement {
+  function ifStatement(depth: number, rows: Row[], start: number): Statement {
     const branches: { test: Expression['read']; run: Statement }[] = []
+    const paths: Branch[] = []
     do {
       const test = condition()
-      const run = statements(depth, ['ELSIF', 'ELSE', 'END_IF'])
-      branches.push({ test, run })
+      const path: Branch = { test, rows: [] }
+      paths.push(path)
+      const run = statements(depth, ['ELSIF', 'ELSE', 'END_IF'], path.rows)
+      branches.push({ test: test.read, run })
     } while (accept('ELSIF'))
-    const otherwise = accept('ELSE') ? statements(depth, ['END_IF']) : undefined
+    let otherwise: Statement | undefined
+    if (accept('ELSE')) {
+      const path: Branch = { rows: [] }
+      paths.push(path)
+      otherwise = statements(depth, ['END_IF'], path.rows)
+    }
     expect('END_IF')
+    rows.push({ kind: 'if', start, end: token().offset + 1, branches: paths })
     return (m) => {
       for (const branch of branches) if (branch.test(m)) return branch.run(m)
       otherwise?.(m)
     }
   }
-  function caseStatement(depth: number): Statement {
+  function caseStatement(depth: number, rows: Row[], start: number): Statement {
     const line = token().line
     const selector = expression()
     check(selector, 'DINT', line)
     expect('OF')
     const choices = new Map<number, Statement>()
+    const paths: Choice[] = []
     do {
+      const offset = token().offset
       const label = integer()
       if (choices.has(label)) error(`CASE 标签 ${label} 重复`)
       expect(':')
-      choices.set(label, statements(depth, ['ELSE', 'END_CASE'], true))
+      const path: Choice = { start: offset, end: previousEnd(), label, rows: [] }
+      paths.push(path)
+      choices.set(label, statements(depth, ['ELSE', 'END_CASE'], path.rows, true))
     } while (/^(?:\d+|-)$/.test(peek()))
-    const otherwise = accept('ELSE') ? statements(depth, ['END_CASE']) : undefined
+    const tail = token().offset
+    const fallback: Row[] = []
+    const otherwise = accept('ELSE') ? statements(depth, ['END_CASE'], fallback) : undefined
     expect('END_CASE')
+    rows.push({
+      kind: 'case',
+      start,
+      end: token().offset + 1,
+      selector,
+      choices: paths,
+      tail,
+      otherwise: otherwise && fallback,
+    })
     return (m) => (choices.get(Number(selector.read(m))) ?? otherwise)?.(m)
   }
   function destination(line: number) {
@@ -419,7 +508,8 @@ export function parseST(source: string): Program {
       fail(line, '仿真输入只读，功能块引脚也不可写，请使用信号模拟功能')
     return dest
   }
-  function call(instance: Instance): Statement {
+  function call(instance: Instance, rows: Row[]): Statement {
+    const start = token().offset
     const line = token().line
     identifier(true)
     const timer = instance.et !== undefined
@@ -436,7 +526,8 @@ export function parseST(source: string): Program {
     } else if (instance.qualified) error('IEC_TIMER 实例需要明确指定 .TON、.TOF 或 .TP')
     expect('(')
     const inputKey = timer ? 'IN' : 'CLK'
-    let input: Expression | undefined, pt: Expression | undefined
+    let input: Term | undefined, pt: Term | undefined
+    const outputs: string[] = []
     const bindings: { slot: number; dest: number }[] = []
     const seen = new Set<string>()
     do {
@@ -455,31 +546,45 @@ export function parseST(source: string): Program {
         expect('=>')
         const dest = destination(line)
         if (dest.type !== (param === 'Q' ? 'BOOL' : 'TIME')) fail(line, '输出参数类型不匹配')
+        outputs.push(param + ' → ' + dest.name)
         bindings.push({ slot: param === 'Q' ? instance.q : instance.et!, dest: dest.index })
       } else error('不支持的标准块参数 ' + param)
     } while (accept(','))
     expect(')')
     if (!input || (timer && !pt))
       fail(line, instance.name + ' 需要 ' + inputKey + (timer ? ' 和 PT' : ''))
+    rows.push({
+      kind: 'call',
+      start,
+      end: token().offset + 1,
+      name: instance.name,
+      block: instance.kind,
+      input,
+      pt,
+      outputs,
+    })
     const read = input.read
     return (m) => {
       callStandard(instance, m, Number(m[clock]), Boolean(read(m)), pt ? Number(pt.read(m)) : 0, line)
       for (const { slot, dest } of bindings) m[dest] = m[slot]
     }
   }
-  function assignment(): Statement {
+  function assignment(rows: Row[]): Statement {
+    const start = token().offset
     const line = token().line
     const instance = instances.get(peek().replace(/^#/, ''))
-    if (instance && tokens[position + 1].text !== ':=') return call(instance)
+    if (instance && tokens[position + 1].text !== ':=') return call(instance, rows)
     const dest = destination(line)
+    const operand = { start, end: previousEnd() }
     expect(':=')
     const value = expression()
     check(value, dest.type, line)
+    rows.push({ kind: 'write', start, end: token().offset + 1, operand, dest, value })
     return (m) => {
       m[dest.index] = value.read(m)
     }
   }
-  function statements(depth: number, ends: string[], labels = false): Statement {
+  function statements(depth: number, ends: string[], rows: Row[], labels = false): Statement {
     if (depth > 24) error('控制语句嵌套超过 24 层')
     const list: Statement[] = []
     // Each IF/CASE branch owns its own stack. A region cannot straddle branches.
@@ -497,9 +602,10 @@ export function parseST(source: string): Program {
         position++
         continue
       }
-      if (accept('IF')) list.push(ifStatement(depth + 1))
-      else if (accept('CASE')) list.push(caseStatement(depth + 1))
-      else list.push(assignment())
+      const start = token().offset
+      if (accept('IF')) list.push(ifStatement(depth + 1, rows, start))
+      else if (accept('CASE')) list.push(caseStatement(depth + 1, rows, start))
+      else list.push(assignment(rows))
       expect(';')
     }
     if (openRegions.length) fail(openRegions.at(-1)!, 'REGION 缺少同一分支内的 END_REGION')
@@ -521,6 +627,7 @@ export function parseST(source: string): Program {
     else position++
   }
   while (['VAR', 'VAR_INPUT', 'VAR_OUTPUT'].includes(peek())) declaration(peek() as Scope)
+  layout.declarationsEnd = previousEnd()
   const last = tokens[position - 1]
   const decl = source.slice(0, last.marker?.end ?? last.offset + last.text.length).trim()
   if (tiaMetadata) expect('BEGIN')
@@ -531,7 +638,8 @@ export function parseST(source: string): Program {
     initial.push(0)
     for (const instance of instances.values()) allocate(instance, initial)
   }
-  const body = statements(0, ['END_FUNCTION_BLOCK'])
+  const body = statements(0, ['END_FUNCTION_BLOCK'], layout.rows)
+  layout.bodyEnd = token().offset
   const execute: Statement =
     clock === -1
       ? body
@@ -554,6 +662,7 @@ export function parseST(source: string): Program {
   }
   return {
     name,
+    layout,
     quotedName: tia,
     usesIec,
     declaration: decl,

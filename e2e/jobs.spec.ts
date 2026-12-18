@@ -50,6 +50,7 @@ test('从对话生成追溯代码，使用当前编辑器的代码而非模板�
   await input.press('Enter')
   await expect(p.locator('.msg.assistant')).toContainText('10 / 10')
   await click(p, '应用到工作区')
+  await click(p, '源码')
   const code = p.getByLabel('PLC 源码')
   const original = await code.inputValue()
   await code.fill(original.replace('ReplyJob <> CmdJob', 'FALSE'))

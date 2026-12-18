@@ -43,6 +43,7 @@ test('EV-PACK-01 导入独立工程，自动演示丢反馈、回看、恢复、
   await click('厂商编译')
   await expect(p.getByRole('dialog')).toContainText('未调用博途编译器')
   await p.keyboard.press('Escape')
+  await click('源码')
   await p.getByLabel('PLC 源码').fill('incorrect')
   await click('厂商编译')
   await expect(p.getByRole('dialog')).not.toContainText('模拟编译通过')

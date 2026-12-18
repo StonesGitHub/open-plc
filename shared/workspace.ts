@@ -35,7 +35,8 @@ export type Project = {
   filename: string
   digest: string
   names: string[]
-  sources: { path: string; text: string }[]
+  sources: { path: string; text: string; format?: string }[]
+  diagramFormat?: string
   notes: string[]
   buildable: boolean
   tiaBlock?: { plc: string; groups: string[]; block: string }

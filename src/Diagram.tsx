@@ -1,0 +1,699 @@
+import { useEffect, useMemo, useState, useRef, type ReactNode } from 'react'
+import {
+  ArrowDown,
+  ArrowRight,
+  Braces,
+  Check,
+  ChevronsRight,
+  CircuitBoard,
+  GitFork,
+  ListTree,
+  Monitor,
+  Plus,
+  RotateCcw,
+  StepForward,
+  TableProperties,
+} from 'lucide-react'
+import {
+  draw,
+  slice,
+  staticTarget,
+  stepTitle,
+  terminal,
+  type Chart,
+  type Drawing,
+  type Guard,
+  type Network,
+} from '../shared/diagram.ts'
+import type { Term, Value, Variable } from '../shared/st.ts'
+import { labels } from '../shared/workspace.ts'
+import { stepNames } from '../shared/engine.ts'
+import { duSteps } from '../shared/du-profile.ts'
+import { err } from './lib.ts'
+import { VisualEdit, type Request } from './VisualEdit.tsx'
+import './diagram.css'
+
+const tabs = [
+  ['lad', '梯形图 LAD', CircuitBoard],
+  ['graph', '顺序图 GRAPH', GitFork],
+  ['vars', '变量表', TableProperties],
+  ['code', '源码', Braces],
+] as const
+type Mode = (typeof tabs)[number][0]
+const direction = { VAR_INPUT: '输入', VAR_OUTPUT: '输出', VAR: '内部' }
+const signals: Record<string, string> = {
+  ...labels,
+  StepNo: '当前步',
+  Alarm: '故障报警',
+  Armed: '反馈已复位',
+  Started: '已启动',
+  TimeoutMs: '超时限值',
+  ElapsedMs: '已用时间',
+  CycleCount: '循环次数',
+  TightenReq: '拧紧请求',
+  TightenDone: '拧紧完成',
+  TestReq: '气密请求',
+  TestDone: '检测完成',
+  FaultCode: '故障码',
+}
+function alias(d: Drawing, name: string) {
+  const title = d.captions.get(name)?.title
+  if (title) return title
+  return ['FB_PackCell', 'FB_DUSeal'].includes(d.program.name) && Object.hasOwn(signals, name)
+    ? signals[name]
+    : name
+}
+function expression(d: Drawing, term: Term, invert = false): string {
+  if (term.op === 'NOT') return expression(d, term.right!, !invert)
+  if (term.name) return (invert ? '非 ' : '') + alias(d, term.name)
+  if (term.left && term.right) {
+    const symbol = term.op === 'AND' ? '且' : term.op === 'OR' ? '或' : term.op
+    const operand = (part: Term) => (part.left ? '(' + expression(d, part) + ')' : expression(d, part))
+    const text = operand(term.left) + ' ' + symbol + ' ' + operand(term.right)
+    return invert ? '非 (' + text + ')' : text
+  }
+  const text = slice(d.source, term).replace(/#(?=[A-Za-z_])/g, '')
+  return invert ? '非 ' + text : text
+}
+
+type Context = { d: Drawing; edit: (request: Request) => void; tech: boolean; values?: Value[] }
+function Guards({ guards, ctx }: { guards: Guard[]; ctx: Context }) {
+  const { d, tech, edit } = ctx
+  return (
+    <span className="guards">
+      {guards.map(({ test, inverted, choice }, i) => (
+        <span key={i}>
+          {i > 0 && <small>且</small>}
+          <button
+            disabled={tech || choice !== undefined}
+            title={'原条件 · ' + slice(d.source, test)}
+            onClick={() => edit({ kind: 'term', term: test, shared: true, inverted })}
+          >
+            {expression(d, test, inverted)}
+            {choice !== undefined && (choice === 'else' ? ' 为其他值' : ' = ' + choice)}
+          </button>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function ContactSymbol({ closed = false, coil = false }: { closed?: boolean; coil?: boolean }) {
+  return (
+    <svg
+      width="48"
+      height="28"
+      viewBox="0 0 48 28"
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      {coil ? (
+        <path d="M0 14 H10 M18 2 C7 5 7 23 18 26 M30 2 C41 5 41 23 30 26 M38 14 H48" />
+      ) : (
+        <>
+          <path d="M0 14 H18 M18 2 V26 M30 2 V26 M30 14 H48" />
+          {closed && <path d="M12 26 L36 2" />}
+        </>
+      )}
+    </svg>
+  )
+}
+
+function ContactTree({
+  ctx,
+  term,
+  parent,
+  sibling,
+}: {
+  ctx: Context
+  term: Term
+  parent?: Term
+  sibling?: Term
+}) {
+  const { d, edit, tech, values } = ctx
+  if (term.op === 'OR' || term.op === 'AND') {
+    const left = <ContactTree ctx={ctx} term={term.left!} parent={term} sibling={term.right} />
+    const right = <ContactTree ctx={ctx} term={term.right!} parent={term} sibling={term.left} />
+    return term.op === 'OR' ? (
+      <div className="lad-parallel">
+        <div className="lad-arm">{left}</div>
+        <div className="lad-arm">{right}</div>
+      </div>
+    ) : (
+      <div className="lad-series">
+        {left}
+        {right}
+      </div>
+    )
+  }
+  const closed = term.op === 'NOT'
+  const name = closed ? term.right?.name : term.name
+  let active = false
+  // Only display a value from the selected scan snapshot. A dormant branch
+  // may contain arithmetic that was never evaluated by the running program.
+  if (values && name) active = !!term.read(values)
+  return (
+    <div className="lad-branch">
+      <button
+        className={'lad-part' + (active ? ' energized' : '')}
+        disabled={tech}
+        onClick={() => edit({ kind: 'term', term, sibling, parent })}
+        title={slice(d.source, term)}
+        aria-label={name ? (closed ? '常闭触点 ' : '常开触点 ') + name : '条件 ' + expression(d, term)}
+      >
+        <b>{name ? alias(d, name) : term.op ? '比较 / 运算' : '常量'}</b>
+        {name ? (
+          <ContactSymbol closed={closed} />
+        ) : (
+          <span className="lad-test">{expression(d, term)}</span>
+        )}
+        <small>{name && alias(d, name) !== name ? name : name ? (closed ? '常闭' : '常开') : ''}</small>
+      </button>
+    </div>
+  )
+}
+function Rung({ ctx, network, n }: { ctx: Context; network: Network; n: number }) {
+  const { d, edit, tech, values } = ctx
+  const { row, guards } = network
+  const isCall = row.kind === 'call'
+  const name = isCall ? row.name : row.dest.name
+  const coil = !isCall && row.dest.type === 'BOOL'
+  const term = isCall ? row.input : row.value
+  const active = values && !isCall && values[row.dest.index]
+  return (
+    <section className="lad-network" data-network={row.start}>
+      <div className="lad-title">
+        <span>网络 {String(n).padStart(2, '0')}</span>
+        <b>{alias(d, name)}</b>
+        {guards.length > 0 && (
+          <>
+            <small>仅在</small>
+            <Guards guards={guards} ctx={ctx} />
+            <small>时执行</small>
+          </>
+        )}
+        <div className="grow" />
+        <small>
+          {isCall ? row.block : direction[row.dest.scope]} · {name}
+        </small>
+      </div>
+      <div className="lad-scroll">
+        <div className="lad-wire">
+          {term.type === 'BOOL' ? (
+            <ContactTree ctx={ctx} term={term} />
+          ) : (
+            <span className="lad-move">{expression(d, term)}</span>
+          )}
+          <div className="lad-fill" />
+          {coil ? (
+            <button
+              className={'lad-part lad-coil' + (active ? ' energized' : '')}
+              disabled={tech}
+              aria-label={'线圈 ' + name}
+              title={name}
+              onClick={() => edit({ kind: 'coil', row, standalone: !guards.length })}
+            >
+              <b>{alias(d, name)}</b>
+              <ContactSymbol coil />
+              <small>
+                {name}
+                {values ? ' = ' + Number(active) : ''}
+              </small>
+            </button>
+          ) : (
+            <span className="lad-move">
+              {isCall ? (
+                <>
+                  {row.block} · {name}
+                  {row.pt && <small>PT　{slice(d.source, row.pt)}</small>}
+                  {row.outputs.map((x) => (
+                    <small key={x}>{x}</small>
+                  ))}
+                </>
+              ) : (
+                <>
+                  写入　{name}
+                  {values && <small>{String(active)}</small>}
+                </>
+              )}
+            </span>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// Only associate coils with an explicit step comparison in a conjunction.
+// Other conditions on these coils can still block them, as shown in LAD.
+function related(term: Term, chart: Chart, label: number): boolean | undefined {
+  if (term.op === 'AND') {
+    const a = related(term.left!, chart, label),
+      b = related(term.right!, chart, label)
+    return a === false || b === false ? false : (a ?? b)
+  }
+  if (term.left?.name === chart.state.name && term.right?.literal !== undefined) {
+    const n = term.right.literal
+    switch (term.op) {
+      case '=':
+        return label === n
+      case '>=':
+        return label >= n
+      case '<=':
+        return label <= n
+      case '<':
+        return label < n
+      case '>':
+        return label > n
+    }
+  }
+}
+
+function SequenceView({
+  ctx,
+  chart,
+  showLad,
+}: {
+  ctx: Context
+  chart: Chart
+  showLad: (output?: Variable) => void
+}) {
+  const { d, tech, edit, values } = ctx
+  const initial = d.program.initial[chart.state.index]
+  const standard =
+    d.program.name === 'FB_PackCell' ? stepNames : d.program.name === 'FB_DUSeal' ? duSteps : {}
+  return (
+    <section className="sequence">
+      {!!chart.guards.length && (
+        <div className="chart-gates">
+          步序使能 <Guards ctx={ctx} guards={chart.guards} />
+        </div>
+      )}
+      {chart.steps.map((step, i) => {
+        const { choice, transitions, actions } = step
+        const label = choice.label
+        const name = stepTitle(d.source, choice).name || standard[label] || '工步 ' + label
+        const next = chart.steps[i + 1]?.choice.label
+        const outputs = d.networks.flatMap(({ row, guards }) =>
+          row.kind === 'write' &&
+          !guards.length &&
+          row.dest.type === 'BOOL' &&
+          related(row.value, chart, label)
+            ? [row.dest]
+            : [],
+        )
+        const link = transitions.some(
+          (t) => staticTarget(d.source, t.row) === next && next !== undefined,
+        )
+        return (
+          <div key={label} className={'chart-node' + (link ? ' connected' : '')}>
+            <div className="chart-row">
+              <button
+                className={
+                  'chart-step' +
+                  (label === initial ? ' initial' : '') +
+                  (values?.[chart.state.index] === label ? ' running' : '')
+                }
+                disabled={tech}
+                onClick={() => edit({ kind: 'step', chart, step, name })}
+              >
+                <span>S{label}</span>
+                <b>{name}</b>
+              </button>
+              <div className="chart-actions">
+                {initial === label && <span className="initial-tag">初始步</span>}
+                {values?.[chart.state.index] === label && (
+                  <span className="current-tag">
+                    <Check />
+                    当前步
+                  </span>
+                )}
+                {!!outputs.length && (
+                  <>
+                    <small>关联线圈</small>
+                    {outputs.map((v, index) => (
+                      <button onClick={() => showLad(v)} title={'在梯形图中查看 ' + v.name} key={index}>
+                        {alias(d, v.name)}
+                      </button>
+                    ))}
+                  </>
+                )}
+                {!!actions.length && (
+                  <details>
+                    <summary>{actions.length} 项动作</summary>
+                    {actions.map(({ row, guards }, index) => (
+                      <div key={index}>
+                        {!!guards.length && <Guards ctx={ctx} guards={guards} />} <ArrowRight />
+                        <b>
+                          {row.kind === 'write'
+                            ? alias(d, row.dest.name) + ' 取 ' + expression(d, row.value)
+                            : row.block + ' · ' + row.name}
+                        </b>
+                      </div>
+                    ))}
+                  </details>
+                )}
+              </div>
+            </div>
+            {terminal(step) ? (
+              <div className="chart-transition">
+                <button
+                  disabled={tech || chart.steps.length < 2}
+                  onClick={() => edit({ kind: 'link', chart, step })}
+                >
+                  <Plus />
+                  添加转移
+                </button>
+                <small>停留在此步</small>
+              </div>
+            ) : (
+              transitions.map(({ row, guards }, j) => {
+                const target = staticTarget(d.source, row)
+                return (
+                  <div className="chart-transition" key={j}>
+                    <span className="chart-tick">
+                      T{i + 1}
+                      {transitions.length > 1 ? '.' + (j + 1) : ''}
+                    </span>
+                    {guards.length ? <Guards ctx={ctx} guards={guards} /> : <small>无条件</small>}
+                    <button
+                      className="chart-target"
+                      disabled={tech || target === undefined}
+                      onClick={() => edit({ kind: 'link', chart, step, edge: row })}
+                    >
+                      {target === next && target !== undefined ? <ArrowDown /> : <ArrowRight />}
+                      {target === undefined ? expression(d, row.value) : 'S' + target}
+                    </button>
+                  </div>
+                )
+              })
+            )}
+          </div>
+        )
+      })}
+      <button className="link chart-detail" onClick={() => showLad()}>
+        <ListTree />
+        查看完整网络、联锁与步序外逻辑
+        <ChevronsRight />
+      </button>
+    </section>
+  )
+}
+function Variables({ ctx }: { ctx: Context }) {
+  const { d, values, tech, edit } = ctx
+  return (
+    <table className="logic-table">
+      <thead>
+        <tr>
+          <th>变量名</th>
+          <th>方向</th>
+          <th>类型</th>
+          <th>初值</th>
+          {values && <th>当前值</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {d.program.variables.map((v) => (
+          <tr key={v.name}>
+            <td>
+              {!tech && d.captions.has(v.name) ? (
+                <button
+                  className="link"
+                  title={'编辑 ' + v.name}
+                  onClick={() => edit({ kind: 'field', v })}
+                >
+                  {v.name}
+                </button>
+              ) : (
+                v.name
+              )}
+              {alias(d, v.name) !== v.name && <small>　{alias(d, v.name)}</small>}
+            </td>
+            <td>{direction[v.scope]}</td>
+            <td>{v.type}</td>
+            <td>{String(d.program.initial[v.index])}</td>
+            {values && <td>{String(values[v.index])}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+function Canvas({
+  d,
+  mode,
+  switchMode,
+  tech,
+  save,
+}: {
+  d: Drawing
+  mode: Mode
+  switchMode: (mode: Mode) => void
+  tech: boolean
+  save: (source: string) => void
+}) {
+  const [request, edit] = useState<Request>()
+  const [all, showAll] = useState(false)
+  const canvas = useRef<HTMLDivElement>(null)
+  const [focus, locate] = useState<number | 'last'>()
+  useEffect(() => {
+    if (mode !== 'lad' || focus === undefined) return
+    const target =
+      focus === 'last'
+        ? canvas.current?.querySelector('.lad-network:last-child')
+        : canvas.current?.querySelector('[data-network="' + focus + '"]')
+    target?.scrollIntoView({ block: 'center' })
+    target?.animate([{ background: '#ddebff' }, { background: 'white' }], { duration: 1400 })
+    locate(undefined)
+  }, [mode, focus])
+  const [index, select] = useState(0)
+  const chart = d.charts[index] ?? d.charts[0]
+  const [monitor, setMonitor] = useState(false)
+  const [tick, setTick] = useState(0)
+  const [memory, setMemory] = useState(d.program.initial)
+  const [error, fail] = useState('')
+  const reset = () => {
+    setMemory(d.program.initial)
+    setTick(0)
+    fail('')
+  }
+  useEffect(() => {
+    edit(undefined)
+    reset()
+  }, [d])
+  function step() {
+    const next = memory.slice()
+    try {
+      d.program.execute(next)
+      setTick(tick + 1)
+      setMemory(next)
+      fail('')
+    } catch (e) {
+      fail(err(e))
+    }
+  }
+  function input(v: Variable) {
+    const next = memory.slice()
+    next[v.index] = !memory[v.index]
+    setMemory(next)
+  }
+  const ctx = { d, edit, tech, values: monitor ? memory : undefined }
+  const graph = mode === 'graph'
+  const lad = mode === 'lad'
+  const direct = ({ row, guards }: Network) =>
+    !guards.length && row.kind === 'write' && row.dest.scope === 'VAR_OUTPUT' && row.dest.type === 'BOOL'
+  const count = d.networks.filter(direct).length
+  const filtered = !!count && count !== d.networks.length
+  return (
+    <>
+      <div className="drawing-tools">
+        {lad &&
+          (filtered ? (
+            <select
+              aria-label="网络范围"
+              value={all ? 'all' : 'out'}
+              onChange={(ev) => showAll(ev.target.value === 'all')}
+            >
+              <option value="out">
+                直接输出 · {count} / {d.networks.length}
+              </option>
+              <option value="all">全部网络 · {d.networks.length}</option>
+            </select>
+          ) : (
+            <b>{d.networks.length} 个网络</b>
+          ))}
+        {graph &&
+          (d.charts.length > 1 ? (
+            <select aria-label="步序" value={index} onChange={(e) => select(+e.target.value)}>
+              {d.charts.map((c, i) => (
+                <option key={i} value={i}>
+                  {c.state.name} · {i + 1}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <b>{chart ? chart.steps.length + ' 个工步 · ' + chart.state.name : '尚无步序'}</b>
+          ))}
+        {mode === 'vars' && <b>{d.program.variables.length} 个变量</b>}
+        <button
+          className="link"
+          disabled={tech}
+          onClick={() =>
+            edit(
+              graph
+                ? chart
+                  ? { kind: 'add', chart }
+                  : { kind: 'start' }
+                : lad
+                  ? { kind: 'network' }
+                  : { kind: 'variable' },
+            )
+          }
+        >
+          <Plus />
+          {graph ? (chart ? '添加工步' : '建立顺序图') : lad ? '新建网络' : '添加变量'}
+        </button>
+        <div className="grow" />
+        <button
+          className={monitor ? 'active' : ''}
+          aria-pressed={monitor}
+          onClick={() => {
+            reset()
+            setMonitor(!monitor)
+          }}
+        >
+          <Monitor />
+          {monitor ? '退出监测' : '离线监测'}
+        </button>
+      </div>
+      {monitor && (
+        <div className="logic-test">
+          <div className="row">
+            <b>第 {tick} 拍</b>
+            <small>20 ms · 独立单块 · 扫描快照</small>
+            <button className="primary" onClick={step}>
+              <StepForward />
+              单步
+            </button>
+            <button title="复位监测" onClick={reset}>
+              <RotateCcw />
+            </button>
+          </div>
+          <div className="logic-inputs">
+            {d.program.variables
+              .filter((v) => v.type === 'BOOL' && v.scope === 'VAR_INPUT')
+              .map((v) => (
+                <button key={v.name} aria-pressed={!!memory[v.index]} onClick={() => input(v)}>
+                  {alias(d, v.name)}　{Number(memory[v.index])}
+                </button>
+              ))}
+          </div>
+          {error && <div className="bad">{error}</div>}
+        </div>
+      )}
+      <div ref={canvas} className="drawing" key={mode}>
+        {lad &&
+          d.networks.map((network, i) =>
+            !all && filtered && !direct(network) ? null : (
+              <Rung key={i} network={network} n={i + 1} ctx={ctx} />
+            ),
+          )}
+        {graph && chart && (
+          <SequenceView
+            ctx={ctx}
+            chart={chart}
+            showLad={(v) => {
+              showAll(v?.scope !== 'VAR_OUTPUT')
+              if (v)
+                locate(
+                  d.networks.find((n) => !n.guards.length && n.row.kind === 'write' && n.row.dest === v)
+                    ?.row.start,
+                )
+              switchMode('lad')
+            }}
+          />
+        )}
+        {mode === 'vars' && !!d.program.variables.length && <Variables ctx={ctx} />}
+        {((lad && !d.networks.length) ||
+          (graph && !chart) ||
+          (mode === 'vars' && !d.program.variables.length)) && (
+          <div className="diagram-empty">
+            {graph ? <GitFork /> : lad ? <CircuitBoard /> : <TableProperties />}
+            <h3>{graph ? '此块没有可识别的步序' : lad ? '从第一条梯形图网络开始' : '添加第一个信号'}</h3>
+            <p>
+              {graph
+                ? '建立初始步后，添加工步、转移条件和动作。'
+                : lad
+                  ? '点击「新建网络」选择触点和线圈，可直接输入信号名。'
+                  : '为控制逻辑定义输入、输出和内部变量。'}
+            </p>
+          </div>
+        )}
+      </div>
+      {request && !tech && (
+        <VisualEdit
+          request={request}
+          drawing={d}
+          close={() => edit(undefined)}
+          save={(source) => {
+            save(source)
+            if (request.kind === 'network') {
+              showAll(true)
+              locate('last')
+            }
+          }}
+        />
+      )}
+    </>
+  )
+}
+export function Diagram({
+  source,
+  tech,
+  save,
+  children,
+}: {
+  source: string
+  tech: boolean
+  save: (source: string) => void
+  children: ReactNode
+}) {
+  const [tab, choose] = useState<Mode>()
+  const result = useMemo(() => {
+    try {
+      return { drawing: draw(source) }
+    } catch (e) {
+      return { error: err(e) }
+    }
+  }, [source])
+  const d = result.drawing
+  const mode = tab ?? (d?.charts.length ? 'graph' : 'lad')
+  return (
+    <>
+      <div className="logic-tabs">
+        {tabs.map(([key, label, Icon]) => (
+          <button key={key} aria-pressed={key === mode} onClick={() => choose(key)}>
+            <Icon />
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode !== 'code' &&
+        (d ? (
+          <Canvas d={d} mode={mode} switchMode={choose} tech={tech} save={save} />
+        ) : (
+          <div className="diagram-empty">
+            <CircuitBoard />
+            <h3>{source ? '此程序暂时无法还原为可编辑图形' : '原工程已保留，尚未读取程序块'}</h3>
+            <p>{source ? result.error : '请从工程站读取支持的功能块，或导入导出的块文件。'}</p>
+            {source && <button onClick={() => choose('code')}>查看源码</button>}
+          </div>
+        ))}
+      <div className="code-box" hidden={mode !== 'code'}>
+        {children}
+      </div>
+    </>
+  )
+}

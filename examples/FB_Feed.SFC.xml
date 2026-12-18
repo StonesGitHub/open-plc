@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic PLCopen sequence for the offline reader. -->
+<project xmlns="http://www.plcopen.org/xml/tc6_0201">
+  <fileHeader companyName="OpenPLC Studio" productName="Offline sample" productVersion="1" creationDateTime="2026-01-01T00:00:00"/>
+  <types>
+    <dataTypes/>
+    <pous>
+      <pou name="FB_Feed" pouType="functionBlock">
+        <interface>
+          <inputVars>
+            <variable name="Start"><type><BOOL/></type></variable>
+            <variable name="Arrived"><type><BOOL/></type></variable>
+          </inputVars>
+        </interface>
+        <body>
+          <SFC>
+            <step localId="1" name="Idle" initialStep="true">
+              <position x="40" y="20"/>
+              <connectionPointOut/>
+            </step>
+            <transition localId="2">
+              <position x="40" y="80"/>
+              <connectionPointIn><connection refLocalId="1"/></connectionPointIn>
+              <connectionPointOut/>
+              <condition><inline><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">Start</xhtml></ST></inline></condition>
+            </transition>
+            <step localId="3" name="Feed">
+              <position x="40" y="140"/>
+              <connectionPointIn><connection refLocalId="2"/></connectionPointIn>
+              <connectionPointOut/>
+            </step>
+            <transition localId="4">
+              <position x="40" y="200"/>
+              <connectionPointIn><connection refLocalId="3"/></connectionPointIn>
+              <connectionPointOut/>
+              <condition><inline><ST><xhtml xmlns="http://www.w3.org/1999/xhtml">Arrived</xhtml></ST></inline></condition>
+            </transition>
+            <jumpStep localId="5" targetName="Idle">
+              <position x="40" y="260"/>
+              <connectionPointIn><connection refLocalId="4"/></connectionPointIn>
+            </jumpStep>
+          </SFC>
+        </body>
+      </pou>
+    </pous>
+  </types>
+  <instances><configurations/></instances>
+</project>

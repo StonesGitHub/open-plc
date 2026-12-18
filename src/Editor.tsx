@@ -1,12 +1,16 @@
+import { createPortal } from 'react-dom'
 import { isJobSource } from '../shared/job-engine.ts'
 import { parseST } from '../shared/st.ts'
 import { verify } from '../shared/recipes.ts'
-import { memo, useState, useEffect, useRef } from 'react'
+import { memo, useState, useEffect, useRef, useMemo } from 'react'
 import {
   Check,
   ClipboardCheck,
   FileCode2,
   Import,
+  FolderPlus,
+  CircuitBoard,
+  GitFork,
   Download,
   History,
   Hammer,
@@ -18,14 +22,17 @@ import {
   Bot,
   CircleCheck,
   CircleX,
+  X,
 } from 'lucide-react'
 import type { Station, Project, Proposal } from '../shared/workspace.ts'
 import { duNames, duSettings } from '../shared/du-profile.ts'
 import { platforms, devices } from '../shared/workspace.ts'
 import type { Frame, ScenarioResult, Vendor } from '../shared/contract.ts'
 import { createSimulation, defaultSettings, defaultSource, toTcPou } from '../shared/engine.ts'
-import { api, err, saveFile } from './lib.ts'
+import { api, err, freshStation, saveFile } from './lib.ts'
 import { TiaBlocks } from './TiaBlocks.tsx'
+import { Diagram } from './Diagram.tsx'
+import { draw, emptyBlock } from '../shared/diagram.ts'
 
 function sourceProfile(s: Station, source: string, importing = false): Partial<Station> {
   const du = /^\s*FUNCTION_BLOCK\s+"?FB_DUSeal\b/im.test(source)
@@ -68,6 +75,81 @@ export function Suite({ results }: { results: ScenarioResult[] }) {
   )
 }
 type Msg = { role: string; text: string; proposal?: Proposal; base?: string }
+function ProposalDrawing({ code, base }: { code: string; base: string }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [view, select] = useState<'before' | 'after'>()
+  useEffect(() => {
+    if (view && !dialog.current?.open) dialog.current?.showModal()
+  }, [view])
+  const source = view === 'after' ? code : base
+  return (
+    <>
+      <button className="link" onClick={() => select('after')}>
+        <CircuitBoard />
+        图形预览
+      </button>
+      {view &&
+        createPortal(
+          <dialog
+            className="logic-dialog proposal-dialog"
+            ref={dialog}
+            aria-label="提案图形预览"
+            onCancel={() => select(undefined)}
+          >
+            <div className="modal-top">
+              <h3>提案预览 · 只读</h3>
+              <button aria-label="关闭" onClick={() => select(undefined)}>
+                <X />
+              </button>
+            </div>
+            <div className="row">
+              <button className={view === 'before' ? 'active' : ''} onClick={() => select('before')}>
+                修改前
+              </button>
+              <button className={view === 'after' ? 'active' : ''} onClick={() => select('after')}>
+                提案
+              </button>
+              <small>切换版本会复位离线监测</small>
+            </div>
+            <div className="editor">
+              <Diagram key={view} source={source} tech save={() => {}}>
+                <textarea readOnly aria-label="预览源码" value={source} />
+              </Diagram>
+            </div>
+          </dialog>,
+          document.body,
+        )}
+    </>
+  )
+}
+function ProposalOverview({ code, base }: { code: string; base: string }) {
+  try {
+    const next = draw(code)
+    const steps = next.charts.reduce((total, c) => total + c.steps.length, 0)
+    const output = next.program.variables.filter((v) => v.scope === 'VAR_OUTPUT')
+    let changes: string[] = []
+    try {
+      const old = parseST(base)
+      changes = next.program.variables.flatMap((v) => {
+        const before = old.variables.find((x) => x.name === v.name && x.type === v.type)
+        if (!before || next.program.initial[v.index] === old.initial[before.index]) return []
+        return [v.name + '　' + old.initial[before.index] + ' → ' + next.program.initial[v.index]]
+      })
+    } catch {}
+    return (
+      <div className="proposal-overview">
+        <b>{next.program.name}</b> · {steps > 0 && steps + ' 步 · '}
+        {next.networks.length} 个网络 · {output.length} 个输出
+        {changes.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+        <ProposalDrawing code={code} base={base} />
+      </div>
+    )
+  } catch {
+    return null
+  }
+}
 const Preview = memo(function Preview({ code, base, s }: { code: string; base: string; s: Station }) {
   const old = base.split('\n'),
     lines = code.split('\n')
@@ -85,8 +167,9 @@ const Preview = memo(function Preview({ code, base, s }: { code: string; base: s
   }
   return (
     <>
-      <details open>
-        <summary>变更预览 · {delta.length} 行差异</summary>
+      <ProposalOverview code={code} base={base} />
+      <details>
+        <summary>源码差异 · {delta.length} 行差异</summary>
         <pre>{delta.slice(0, 160).join('\n') || '与当前代码一致'}</pre>
       </details>
       <details>
@@ -320,15 +403,11 @@ export function Editor({
     })
     notify('已载入 ' + platforms[v] + ' 模板，可撤销')
   }
-  const blockName = s.source.match(/FUNCTION_BLOCK\s+"?(\w+)/i)?.[1] ?? 'PLC'
-  const name = s.path?.split('/').at(-1) ?? blockName + '.' + (s.vendor === 'tia' ? 'scl' : 'st')
+  const blockName = s.source.match(/^\s*FUNCTION_BLOCK\s+"?(\w+)/im)?.[1] ?? 'PLC'
+  const name = s.path?.split('/').at(-1) ?? blockName
   return (
     <div className="editor">
       <div className="bar">
-        <button onClick={openImport} disabled={tech}>
-          <Import />
-          导入工程
-        </button>
         <select
           disabled={tech}
           value=""
@@ -336,10 +415,10 @@ export function Editor({
           onChange={(e) => template(e.target.value as Vendor)}
         >
           <option value="" disabled>
-            新建模板
+            载入托盘示例
           </option>
-          <option value="tia">TIA · SCL</option>
-          <option value="twincat">TwinCAT · ST</option>
+          <option value="tia">博途 · 托盘工位</option>
+          <option value="twincat">TwinCAT · 托盘工位</option>
         </select>
         <button disabled={!undo || tech} title="撤销变更" onClick={undo}>
           <History />
@@ -361,12 +440,16 @@ export function Editor({
       </div>
       <div className="filebar">
         <FileCode2 />
-        {name}
-        <span className="muted">{platforms[s.vendor]}</span>
+        <span className="logic-file" title={s.path}>
+          {name}
+        </span>
+        <span className="muted">
+          {s.project?.diagramFormat ? s.project.diagramFormat + ' · 离线副本' : platforms[s.vendor]}
+        </span>
         <div className="grow" />
         {s.project && (
           <button className="link" disabled={tech} onClick={openImport} title={s.path}>
-            {s.project.filename}
+            工程块 · {s.project.filename}
           </button>
         )}
         {s.vendor === 'twincat' && (
@@ -382,12 +465,15 @@ export function Editor({
             导出 TcPOU
           </button>
         )}
-        <button onClick={() => saveFile(name.replace(/\.tcpou$/i, '.st'), s.source)}>
+        <button
+          disabled={!s.source}
+          onClick={() => saveFile(blockName + (s.vendor === 'tia' ? '.scl' : '.st'), s.source)}
+        >
           <Download />
-          源码
+          导出源码
         </button>
       </div>
-      <div className="code-box">
+      <Diagram source={s.source} tech={tech} save={(source) => change({ ...s, source })}>
         <div ref={numbers}>
           {s.source
             .split('\n')
@@ -405,7 +491,7 @@ export function Editor({
           }}
           onChange={(e) => change({ ...s, source: e.target.value })}
         />
-      </div>
+      </Diagram>
       <div className={'check ' + (status.startsWith('可') ? 'good' : 'bad')}>
         <Activity />
         {status}
@@ -421,13 +507,112 @@ export function Editor({
     </div>
   )
 }
+export function NewProject({
+  vendor,
+  load,
+  project,
+}: {
+  vendor: Vendor
+  load: Change
+  project?: Project
+}) {
+  const [platform, choose] = useState(vendor)
+  const [name, setName] = useState(project?.filename.slice(0, 80) ?? '')
+  const [block, setBlock] = useState('FB_Main')
+  const [graph, setGraph] = useState(false)
+  const [error, fail] = useState('')
+  return (
+    <form
+      onSubmit={(ev) => {
+        ev.preventDefault()
+        try {
+          if (!name.trim()) throw Error('请填写工程名称')
+          const source = emptyBlock(platform, block.trim(), graph)
+          load({ ...freshStation(platform), line: name.trim(), name: block.trim(), source, project })
+        } catch (e) {
+          fail(err(e))
+        }
+      }}
+    >
+      {!project && (
+        <label>
+          工程名称
+          <input
+            autoFocus
+            required
+            maxLength={80}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="例如 OP20 定位夹紧"
+          />
+        </label>
+      )}
+      <div className="logic-line">
+        <label>
+          工程平台
+          <select
+            disabled={!!project}
+            value={platform}
+            onChange={(e) => choose(e.target.value as Vendor)}
+          >
+            <option value="tia">博途 TIA Portal</option>
+            <option value="twincat">TwinCAT 3</option>
+          </select>
+        </label>
+        <label>
+          功能块名称
+          <input value={block} onChange={(e) => setBlock(e.target.value)} required />
+        </label>
+      </div>
+      <div className="new-logic">
+        <button type="button" aria-pressed={!graph} onClick={() => setGraph(false)}>
+          <CircuitBoard />
+          梯形图 LAD<small>从空网络开始</small>
+        </button>
+        <button type="button" aria-pressed={graph} onClick={() => setGraph(true)}>
+          <GitFork />
+          顺序图 GRAPH<small>从初始步 S10 开始</small>
+        </button>
+      </div>
+      <p>
+        {project ? '将新块与原工程关联，原文件保持不变。' : '在工作区新建独立功能块，保留当前工程。'}
+        可导出{platform === 'tia' ? ' SCL' : ' ST 或 TcPOU'}，硬件组态需在厂商工具中完成。
+      </p>
+      {error && (
+        <p className="bad" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="primary">
+        <FolderPlus />
+        {project ? '创建并打开功能块' : '创建空白工程'}
+      </button>
+    </form>
+  )
+}
+function blockInfo(text: string) {
+  try {
+    const d = draw(text)
+    return d.charts.length
+      ? 'GRAPH · ' +
+          d.charts.reduce((n, c) => n + c.steps.length, 0) +
+          ' 步 · ' +
+          d.networks.length +
+          ' 个网络'
+      : 'LAD · ' + d.networks.length + ' 个网络'
+  } catch {
+    return ''
+  }
+}
 export function ProjectPane({
   s,
+  stations,
   load,
   tech,
   ready,
 }: {
   s: Station
+  stations: Station[]
   load: Change
   tech: boolean
   ready: boolean
@@ -436,6 +621,9 @@ export function ProjectPane({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const [path, setPath] = useState('')
+  const blocks = useMemo(() => p?.sources.map((v) => ({ ...v, info: blockInfo(v.text) })) ?? [], [p])
+  const selected = blocks.find((b) => b.path === path)
+  const drafts = p ? stations.filter((v) => v.project?.id === p.id && v.id !== s.id && v.source) : []
   useEffect(() => {
     if (s.project) {
       setBusy(true)
@@ -458,7 +646,7 @@ export function ProjectPane({
       form.append('file', file)
       const p = await api<Project>('import', form)
       setP(p)
-      setPath(p.sources[0]?.path ?? '')
+      setPath(p.sources.find((v) => blockInfo(v.text))?.path ?? p.sources[0]?.path ?? '')
     } catch (e) {
       setError(err(e))
     } finally {
@@ -467,13 +655,15 @@ export function ProjectPane({
   }
   function open(project: Project, file: string | undefined, source: string) {
     const suffix = project.tiaBlock ? ' · ' + project.tiaBlock.block : ''
+    const copy = freshStation(project.vendor)
     load({
-      ...s,
-      id: crypto.randomUUID(),
-      name: (project.filename.slice(0, suffix ? 38 : 70) + suffix).slice(0, 80),
-      ...sourceProfile(s, source, true),
+      ...copy,
+      factory: s.factory,
+      line: project.filename.slice(0, 80),
+      name: (suffix ? project.filename.slice(0, 38) + suffix : file || project.filename).slice(-80),
+      ...sourceProfile(copy, source, true),
       vendor: project.vendor,
-      project,
+      project: { ...project, diagramFormat: project.sources.find((v) => v.path === file)?.format },
       path: file,
       source,
       jobConfig: undefined,
@@ -483,12 +673,12 @@ export function ProjectPane({
   return (
     <>
       <p>
-        支持 TIA 工程入口、ZAP、SCL、TwinCAT 工程归档、TcPOU、ST 与完整工程 ZIP。原文件保存在本机，限 128
-        MiB。
+        导入博途工程（AP、ZAP、SCL）或 TwinCAT 工程（工程归档、TcPOU、ST），也可选择完整工程
+        ZIP。支持部分博途 LAD 块 XML 和 PLCopen LD / SFC 文件。原件保存在本机，限 128 MiB。
       </p>
       <label className="drop">
         <Import />
-        选择工程或源码
+        选择工程或程序块
         <input type="file" disabled={busy || tech} onChange={(e) => inspect(e.target.files?.[0])} />
       </label>
       {error && <p className="bad">{error}</p>}
@@ -498,6 +688,17 @@ export function ProjectPane({
           <h3>
             {p.filename} · {platforms[p.vendor]}
           </h3>
+          {!!drafts.length && (
+            <div className="options">
+              <small>继续编辑工作区中的块</small>
+              {drafts.map((v) => (
+                <button key={v.id} onClick={() => load(v)} disabled={tech}>
+                  <CircuitBoard />
+                  {v.path ?? v.name}
+                </button>
+              ))}
+            </div>
+          )}
           <details>
             <summary>
               {p.names.length} 个工程文件 · SHA256 {p.digest.slice(0, 12)}
@@ -526,17 +727,22 @@ export function ProjectPane({
           )}
           {!!p.sources.length && (
             <label>
-              打开源码
+              选择程序块
               <select value={path} onChange={(e) => setPath(e.target.value)}>
-                {p.sources.map((v) => (
-                  <option key={v.path}>{v.path}</option>
+                {blocks.map((v) => (
+                  <option key={v.path} value={v.path}>
+                    {v.path}　{v.info || '仅源码'}
+                  </option>
                 ))}
               </select>
+              <strong className={selected?.info ? 'good' : 'warning'}>
+                {selected?.info ? '图形开发 · ' + selected.info : '此块暂不支持图形解析，可查看原文。'}
+              </strong>
             </label>
           )}
           <p>
             {path
-              ? '在新工位打开所选文件，原工位保留。'
+              ? '在新工位打开所选块，保留原工位。可在编辑器点击「工程块」继续选择其他块。'
               : '仅打开原工程时编辑器为空，可单独编译原始工程。'}
           </p>
           <button
@@ -548,6 +754,12 @@ export function ProjectPane({
           >
             {path ? '打开工程' : '仅打开原工程'}
           </button>
+          {!tech && (
+            <details key={p.id}>
+              <summary>在此工程中新建空白块</summary>
+              <NewProject vendor={p.vendor} project={p} load={load} />
+            </details>
+          )}
         </>
       )}
     </>
@@ -600,6 +812,11 @@ export function Compiler({ s, ready, example }: { s: Station; ready: boolean; ex
         </p>
       )}
       {!s.project?.buildable && <p className="warning">请先导入完整的 .zap20 或包含工程目录的 ZIP。</p>}
+      {s.project?.diagramFormat && (
+        <p className="warning">
+          {s.project.diagramFormat} 转换结果仅用于离线工作区，可导出文本副本。编译仅针对原包。
+        </p>
+      )}
       {s.project?.tiaBlock && (
         <p>原始块位置 · {s.path}。候选编译由博途根据源码中的块名生成，原包保持不变。</p>
       )}
@@ -619,7 +836,9 @@ export function Compiler({ s, ready, example }: { s: Station; ready: boolean; ex
           }}
         >
           <option value="0">仅原始工程，不含编辑器修改</option>
-          <option value="1">在副本中应用编辑器源码并编译</option>
+          <option disabled={!!s.project?.diagramFormat} value="1">
+            在副本中应用编辑器源码并编译
+          </option>
         </select>
       </label>
       {(s.vendor === 'tia' || applied) && (
@@ -642,7 +861,10 @@ export function Compiler({ s, ready, example }: { s: Station; ready: boolean; ex
           busy ||
           !ready ||
           !s.project?.buildable ||
-          (applied && (!s.source.trim() || (s.vendor === 'tia' && /[^\x00-\x7f]/.test(s.source))))
+          (applied &&
+            (!!s.project?.diagramFormat ||
+              !s.source.trim() ||
+              (s.vendor === 'tia' && /[^\x00-\x7f]/.test(s.source))))
         }
       >
         {busy ? '正在离线编译…' : '开始编译'}

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic SimaticML excerpt for the offline reader. -->
+<Document>
+  <SW.Blocks.FB ID="0">
+    <AttributeList>
+      <Name>FB_Motor</Name>
+      <ProgrammingLanguage>LAD</ProgrammingLanguage>
+      <Interface>
+        <Sections xmlns="http://www.siemens.com/automation/Openness/SW/Interface/v5">
+          <Section Name="Input">
+            <Member Name="Start" Datatype="Bool" />
+            <Member Name="Stop" Datatype="Bool" />
+          </Section>
+          <Section Name="Output">
+            <Member Name="Motor" Datatype="Bool" />
+          </Section>
+        </Sections>
+      </Interface>
+    </AttributeList>
+    <ObjectList>
+      <SW.Blocks.CompileUnit ID="1" CompositionName="CompileUnits">
+        <AttributeList>
+          <NetworkSource>
+            <FlgNet xmlns="http://www.siemens.com/automation/Openness/SW/NetworkSource/FlgNet/v4">
+              <Parts>
+                <Access Scope="LocalVariable" UId="21"><Symbol><Component Name="Start"/></Symbol></Access>
+                <Access Scope="LocalVariable" UId="22"><Symbol><Component Name="Stop"/></Symbol></Access>
+                <Access Scope="LocalVariable" UId="23"><Symbol><Component Name="Motor"/></Symbol></Access>
+                <Part Name="Contact" UId="24"/>
+                <Part Name="Contact" UId="25"><Negated Name="operand"/></Part>
+                <Part Name="Coil" UId="26"/>
+              </Parts>
+              <Wires>
+                <Wire UId="27"><Powerrail/><NameCon UId="24" Name="in"/></Wire>
+                <Wire UId="28"><IdentCon UId="21"/><NameCon UId="24" Name="operand"/></Wire>
+                <Wire UId="29"><IdentCon UId="22"/><NameCon UId="25" Name="operand"/></Wire>
+                <Wire UId="30"><IdentCon UId="23"/><NameCon UId="26" Name="operand"/></Wire>
+                <Wire UId="31"><NameCon UId="24" Name="out"/><NameCon UId="25" Name="in"/></Wire>
+                <Wire UId="32"><NameCon UId="25" Name="out"/><NameCon UId="26" Name="in"/></Wire>
+              </Wires>
+            </FlgNet>
+          </NetworkSource>
+          <ProgrammingLanguage>LAD</ProgrammingLanguage>
+        </AttributeList>
+      </SW.Blocks.CompileUnit>
+    </ObjectList>
+  </SW.Blocks.FB>
+</Document>

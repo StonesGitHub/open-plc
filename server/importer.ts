@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { unzipSync } from 'fflate'
 import { XMLParser, XMLValidator } from 'fast-xml-parser'
+import { graphicImport } from './graphic-import.ts'
 import type { Project } from '../shared/workspace.ts'
 
 const tia = /\.(?:zap\d+(?:_\d+)?|ap\d+(?:_\d+)?|scl)$/i
@@ -19,18 +20,25 @@ function decode(bytes: Uint8Array) {
   if (data.includes('\x00')) throw Error('非文本内容')
   return data
 }
-function readSource(path: string, bytes: Uint8Array) {
+function readSource(path: string, bytes: Uint8Array): string | ReturnType<typeof graphicImport> {
   const raw = decode(bytes)
   if (!/\.(?:xml|tcpou|tcgvl|tcdut)$/i.test(path)) return raw
   if (/<!DOCTYPE/i.test(raw) || XMLValidator.validate(raw) !== true) throw Error('无法安全解析 XML')
   const parsed = new XMLParser({
     parseTagValue: false,
+    ignoreAttributes: false,
+    removeNSPrefix: true,
     trimValues: false,
     processEntities: false,
   }).parse(raw)
+  const graphic = graphicImport(parsed)
+  if (graphic) return graphic
   const obj = parsed?.TcPlcObject
   if (!obj) return
-  if (!obj.POU) return obj.GVL?.Declaration ?? obj.DUT?.Declaration
+  if (!obj.POU) {
+    const declaration = obj.GVL?.Declaration ?? obj.DUT?.Declaration
+    return typeof declaration === 'string' ? declaration : undefined
+  }
   const { Declaration, Implementation } = obj.POU
   if (typeof Declaration !== 'string' || typeof Implementation?.ST !== 'string') return
   const kind = Declaration.match(/^\s*(PROGRAM|FUNCTION_BLOCK|FUNCTION)\s+/im)?.[1].toUpperCase()
@@ -85,19 +93,29 @@ export function inspect(filename: string, bytes: Buffer): Project {
       files[filename] = bytes
     }
   }
-  const hasTia = names.some((n) => tia.test(n))
-  const hasTc = names.some((n) => tc.test(n))
+  let hasTia = names.some((n) => tia.test(n))
+  let hasTc = names.some((n) => tc.test(n))
   if (hasTia && hasTc) throw Error('请将两种平台的工程分开导入')
   for (const [path, body] of Object.entries(files)) {
     try {
-      const text = readSource(path, body)
-      if (typeof text === 'string' && text.trim()) sources.push({ path, text })
+      const result = readSource(path, body)
+      if (result && typeof result === 'object' && result.vendor) {
+        if (result.vendor === 'tia') hasTia = true
+        else hasTc = true
+        if (result.text) {
+          sources.push({ path, text: result.text, format: result.format })
+          notes.push(
+            path + ' · ' + result.format + ' 已转为离线逻辑副本。原始图形、布局与硬件配置仍在原包中。',
+          )
+        } else notes.push(path + ' · 未转换图形块。' + result.error)
+      } else if (typeof result === 'string' && result.trim()) sources.push({ path, text: result })
       else if (!path.endsWith('.xml') || !archive) notes.push(path + ' 未提取 ST，请用厂商工具查看')
     } catch (err) {
       if (!archive) throw err
       notes.push(path + ' 解析失败')
     }
   }
+  if (hasTia && hasTc) throw Error('请将两种平台的工程分开导入')
   if (!hasTia && !hasTc && !sources.length) throw Error('未识别到 TIA 或 TwinCAT 工程及支持的源文件')
   const vendor = hasTia ? 'tia' : 'twincat'
   const buildable =
@@ -116,7 +134,7 @@ export function inspect(filename: string, bytes: Buffer): Project {
         ? '原包已保存。可通过工程站读取 SCL 块，或在博途单独导出 SCL 后导入。'
         : '仅保留原工程，未读取可编辑源码。请另行导出 SCL 或 ST。',
     )
-  if (sources.some((x) => /\.tcpou$/i.test(x.path)))
+  if (sources.some((x) => !x.format && /\.tcpou$/i.test(x.path)))
     notes.push('仅提取 POU 主声明及 ST 主体，方法、动作和映射仍在原工程内。')
   const digest = createHash('sha256').update(bytes).digest('hex')
   const id = createHash('sha256').update(filename).update(digest).digest('hex')

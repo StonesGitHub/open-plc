@@ -19,7 +19,8 @@ import {
   StepForward,
   RotateCcw,
   ChevronDown,
-  CodeXml,
+  CircuitBoard,
+  FolderPlus,
   Boxes,
   MonitorCog,
   Cable,
@@ -58,7 +59,7 @@ import { Rack } from './Rack.tsx'
 import { Scene } from './Scene.tsx'
 import { Signals } from './Signals.tsx'
 import { Trace } from './Trace.tsx'
-import { Editor, Assistant, Compiler, ProjectPane, Suite } from './Editor.tsx'
+import { Editor, Assistant, Compiler, NewProject, ProjectPane, Suite } from './Editor.tsx'
 import { Field } from './Field.tsx'
 import { Twin, Handoff, Team } from './Workflow.tsx'
 import {
@@ -75,7 +76,7 @@ import {
 import './style.css'
 
 const pages = [
-  ['程序开发', CodeXml],
+  ['程序开发', CircuitBoard],
   ['虚拟调试', MonitorCog],
   ['设备联调', Cable],
   ['现场诊断', Stethoscope],
@@ -195,7 +196,13 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
   const [jobRecord, setJobRecord] = useState<JobRecord>()
   const [attachment, setAttachment] = useState<Snapshot>()
   const [page, setPage] = useState<Page>(
-      status.member?.role === roles[1] ? '现场诊断' : isJobSource(s.source) ? '设备联调' : '虚拟调试',
+      status.member?.role === roles[1]
+        ? '现场诊断'
+        : isJobSource(s.source)
+          ? '设备联调'
+          : first.error
+            ? '程序开发'
+            : '虚拟调试',
     ),
     [modal, setModal] = useState(''),
     [toast, setToast] = useState('')
@@ -465,10 +472,22 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
         />
       )
       break
+    case '新建工程':
+      content = (
+        <NewProject
+          vendor={s.vendor}
+          load={(v) => {
+            change(v)
+            go('程序开发')
+          }}
+        />
+      )
+      break
     case '导入工程':
       content = (
         <ProjectPane
           s={s}
+          stations={work.stations}
           ready={status.vendor}
           tech={tech}
           load={(v) => {
@@ -495,7 +514,13 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
               key={v.id}
               onClick={() => {
                 change(v)
-                go(isJobSource(v.source) ? '设备联调' : '虚拟调试')
+                go(
+                  edit || (!isJobSource(v.source) && runtime(v).error)
+                    ? '程序开发'
+                    : isJobSource(v.source)
+                      ? '设备联调'
+                      : '虚拟调试',
+                )
               }}
             >
               <Boxes />
@@ -627,8 +652,9 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
           </p>
           <h3>03　开发与验证</h3>
           <p>
-            向 PLC Agent 提出修改，复核代码差异与回归结果。内置执行器支持 ST/SCL
-            子集。其他功能块可用单块测试台输入激励。厂商编译需要授权 Windows 工程站。
+            选择「新建工程」搭建空白梯形图或顺序图，也可导入博途或 TwinCAT 程序块。
+            在「程序开发」点触点、线圈或转移条件编辑，打开「离线监测」切换输入、单步检查。 内置执行器支持
+            ST/SCL 子集，厂商编译需要授权 Windows 工程站。
           </p>
           <h3>04　虚拟 PLC 联调</h3>
           <p>
@@ -689,7 +715,23 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
             下载示例
           </a>
         )}
-        <button className="import" onClick={() => dialog('导入工程')} disabled={tech}>
+        <button
+          className="import"
+          aria-label="新建工程"
+          title="新建工程"
+          onClick={() => dialog('新建工程')}
+          disabled={tech}
+        >
+          <FolderPlus />
+          新建工程
+        </button>
+        <button
+          className="import"
+          aria-label="导入工程"
+          title="导入工程"
+          onClick={() => dialog('导入工程')}
+          disabled={tech}
+        >
           <FileInput />
           导入工程
         </button>
@@ -940,6 +982,7 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
               </div>
             ) : (
               <Editor
+                key={s.id}
                 block={() => setLab('block')}
                 s={s}
                 change={change}

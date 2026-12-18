@@ -1,0 +1,651 @@
+.editor .code-box[hidden] {
+  display: none;
+}
+.editor .bar,
+.editor .filebar {
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.editor .bar > *,
+.editor .filebar > * {
+  flex-shrink: 0;
+}
+.logic-file {
+  max-width: 25vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proposal-overview {
+  margin-top: 10px;
+  padding: 9px;
+  border-left: 3px solid var(--blue);
+  background: var(--light);
+  font-size: 12px;
+}
+.logic-tabs,
+.drawing-tools,
+.chart-gates,
+.logic-inputs,
+.lad-title,
+.chart-actions,
+.guards,
+.chart-transition,
+.chart-row,
+.logic-line,
+.logic-dialog footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.logic-tabs,
+.drawing-tools {
+  padding: 0 16px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+  white-space: nowrap;
+}
+.logic-tabs {
+  gap: 18px;
+}
+.logic-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  height: 44px;
+  border-radius: 0;
+  color: #546983;
+  padding: 0 5px;
+}
+.logic-tabs button[aria-pressed='true'] {
+  border-color: var(--blue);
+  color: var(--blue);
+  font-weight: 650;
+}
+.drawing-tools {
+  height: 47px;
+  font-size: 12px;
+  color: #536782;
+}
+.drawing-tools button,
+.drawing-tools select,
+.logic-test button {
+  height: 29px;
+  font-size: 12px;
+  padding: 0 9px;
+}
+.drawing-tools svg,
+.logic-test svg {
+  width: 14px;
+  height: 14px;
+}
+.drawing,
+.diagram-empty {
+  flex: 1;
+  min-height: 210px;
+  overflow: auto;
+  background:
+    radial-gradient(#d8e2f2 0.82px, transparent 0.95px) 0 0/16px 16px,
+    #f8fafd;
+  --wire: #4e6684;
+}
+.diagram-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 18px;
+}
+.diagram-empty > svg {
+  color: var(--blue);
+  width: 36px;
+  height: 36px;
+  margin-bottom: 16px;
+}
+.diagram-empty p {
+  max-width: 440px;
+  margin: 8px auto;
+}
+.drawing button:disabled {
+  opacity: 1;
+}
+.logic-test {
+  padding: 9px 16px;
+  background: #f3faf8;
+  border-bottom: 1px solid #cae5dc;
+  flex: none;
+}
+.logic-test .row {
+  flex-wrap: wrap;
+  color: #13765f;
+}
+.logic-inputs {
+  overflow: auto;
+  gap: 5px;
+}
+.logic-inputs button {
+  margin-top: 7px;
+}
+.logic-inputs [aria-pressed='true'],
+.chart-actions .current-tag {
+  border-color: #83cfb1;
+  background: #d7f7eb;
+  color: #007953;
+}
+.logic-table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  background: white;
+}
+.logic-table th,
+.logic-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 16px;
+  white-space: nowrap;
+}
+.logic-table td:first-child {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.logic-table th {
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  color: #60718b;
+  font-weight: 500;
+}
+.lad-network {
+  background: white;
+  border-bottom: 1px solid #ccd7e5;
+}
+.lad-title {
+  padding: 8px 18px;
+  background: #f1f5fb;
+  border-bottom: 1px solid #e4ebf4;
+  min-height: 40px;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  overflow-wrap: anywhere;
+}
+.lad-title > span:first-child {
+  font: 600 12px var(--mono);
+  color: #416499;
+}
+.lad-title b {
+  font-weight: 600;
+}
+.lad-scroll {
+  overflow: auto;
+  padding: 12px 20px;
+}
+.lad-wire {
+  display: flex;
+  align-items: center;
+  border-inline: 3px solid var(--wire);
+  width: max-content;
+  min-width: 100%;
+  padding: 4px 0;
+}
+.lad-wire:before,
+.lad-wire:after,
+.lad-fill,
+.lad-branch:after,
+.lad-branch:before {
+  content: '';
+  height: 2px;
+  background: var(--wire);
+  min-width: 16px;
+  flex: 1;
+}
+.lad-wire:before,
+.lad-wire:after {
+  flex: 0 0 30px;
+}
+.lad-branch,
+.lad-series,
+.lad-parallel {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: 1;
+}
+.lad-parallel {
+  flex-direction: column;
+  align-items: stretch;
+}
+/* Each arm meets the bus at its own centre, including nested, uneven branches. */
+.lad-arm {
+  display: flex;
+  position: relative;
+  align-items: center;
+}
+.lad-arm:before {
+  content: '';
+  position: absolute;
+  height: 50%;
+  inset-inline: 0;
+  border-inline: 2px solid var(--wire);
+  pointer-events: none;
+  z-index: 1;
+}
+.lad-arm:first-child:before {
+  bottom: 0;
+}
+.lad-arm:last-child:before {
+  top: 0;
+}
+.lad-part {
+  height: 78px;
+  min-width: 82px;
+  display: grid;
+  grid-template-rows: 1fr 28px 1fr;
+  gap: 0;
+  justify-items: center;
+  align-items: center;
+  position: relative;
+  background: transparent;
+  border: 0;
+  color: #253e61;
+  padding: 0 5px;
+  --symbol: 24px;
+}
+.lad-part:before,
+.lad-part:after {
+  position: absolute;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--wire);
+  width: calc(50% - var(--symbol));
+  content: '';
+  z-index: 0;
+}
+.lad-part:before {
+  left: 0;
+}
+.lad-part:after {
+  right: 0;
+}
+.lad-part b {
+  font-size: 13px;
+  font-weight: 590;
+}
+.lad-part small {
+  font: 11.5px var(--mono);
+}
+.editor .lad-part.energized {
+  --wire: var(--green);
+  color: #00885e;
+  background: #ecfcf5;
+}
+.lad-part.energized small {
+  color: inherit;
+}
+.lad-test,
+.lad-move {
+  border: 1.5px solid var(--wire);
+  border-radius: 3px;
+  background: white;
+  padding: 3px 7px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+}
+.lad-move {
+  padding: 7px 12px;
+  margin: 12px auto;
+}
+.lad-coil {
+  color: #1d55b9;
+}
+.sequence {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 14px 22px 30px;
+  --half: 87px;
+}
+.chart-gates {
+  color: #4f6380;
+  font-size: 12px;
+  margin: 0 0 14px;
+  flex-wrap: wrap;
+}
+.guards,
+.guards > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.guards button,
+.chart-actions button,
+.chart-transition button {
+  min-height: 25px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 3px 8px;
+  font-size: 12px;
+  color: #27486f;
+  background: white;
+  border-radius: 4px;
+}
+.guards button {
+  font-weight: 520;
+}
+.chart-node {
+  position: relative;
+}
+.chart-row {
+  gap: 0;
+  position: relative;
+}
+.chart-step {
+  width: calc(2 * var(--half));
+  flex: none;
+  display: flex;
+  gap: 10px;
+  min-height: 43px;
+  height: auto;
+  padding: 8px 9px;
+  border-radius: 4px;
+  border: 1.5px solid #627e9f;
+  box-shadow: 0 2px 4px #2e508314;
+  color: #193d6a;
+}
+.chart-step b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+.chart-step span,
+.chart-tick {
+  font: 600 13px var(--mono);
+  color: #2b64b4;
+}
+.chart-step.initial {
+  outline: 1.5px solid #627e9f;
+  outline-offset: -5px;
+}
+.chart-step.running {
+  border-color: var(--green);
+  outline-color: var(--green);
+  background: #e1fbf2;
+  color: #017555;
+}
+.chart-row:after {
+  content: '';
+  width: 22px;
+  height: 1.5px;
+  background: var(--wire);
+  order: 1;
+}
+.chart-actions {
+  order: 2;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chart-actions:empty {
+  display: none;
+}
+.chart-row:has(.chart-actions:empty):after {
+  display: none;
+}
+.chart-actions details {
+  font-size: 12px;
+  color: #536b8a;
+}
+.chart-actions details[open] {
+  flex-basis: 100%;
+  padding: 5px 9px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.chart-actions details[open] div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 5px 0;
+}
+.chart-actions svg,
+.chart-transition svg {
+  width: 14px;
+  height: 14px;
+}
+.chart-actions summary {
+  margin: 3px 0;
+}
+.initial-tag,
+.current-tag {
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #deebff;
+  color: #2457b8;
+  font-size: 12px;
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.chart-transition {
+  position: relative;
+  flex-wrap: wrap;
+  margin-left: var(--half);
+  padding: 10px 0 10px 26px;
+  min-height: 56px;
+  gap: 7px;
+}
+.chart-transition:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  height: 50%;
+  width: 1.5px;
+  background: var(--wire);
+  left: 0;
+}
+.chart-node.connected .chart-transition:before,
+.chart-transition:not(:last-child):before {
+  height: 100%;
+}
+.chart-transition:after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 2px);
+  height: 4px;
+  width: 30px;
+  background: #344f70;
+  left: -14px;
+}
+.chart-tick {
+  color: #617692;
+  font-size: 12px;
+}
+.chart-transition .chart-target {
+  color: var(--blue);
+  background: var(--light);
+  border-color: #c7dcff;
+}
+.chart-detail {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.new-logic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.new-logic button {
+  height: auto;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  text-align: left;
+  padding: 15px 10px;
+  gap: 3px 10px;
+}
+.new-logic button svg {
+  width: 24px;
+  height: 24px;
+  grid-row: 1 / 3;
+}
+.new-logic button[aria-pressed='true'] {
+  border-color: #6297f6;
+  background: var(--light);
+  color: var(--blue);
+}
+.logic-dialog {
+  color: var(--ink);
+  padding: 0;
+  width: min(480px, 95vw);
+  border: 0;
+  box-shadow: 0 16px 70px #1e34543b;
+  border-radius: 12px;
+  max-height: 88dvh;
+}
+.logic-dialog::backdrop {
+  background: #152c4a54;
+  backdrop-filter: blur(2px);
+}
+.logic-dialog form,
+.logic-form,
+.logic-form label {
+  display: flex;
+  flex-direction: column;
+}
+.logic-dialog form {
+  max-height: 88dvh;
+}
+.logic-form {
+  padding: 18px 22px;
+  overflow: auto;
+  gap: 13px;
+}
+.logic-line {
+  align-items: flex-end;
+}
+.logic-line label {
+  flex: 1;
+  min-width: 0;
+}
+.logic-form label {
+  gap: 4px;
+  font-size: 12px;
+  color: #576984;
+}
+.logic-form input,
+.logic-form select {
+  font-size: 13px;
+  height: 36px;
+  color: var(--ink);
+}
+.logic-form small {
+  line-height: 1.75;
+}
+.logic-path {
+  background: var(--panel);
+  padding: 10px 12px 3px;
+  border-radius: 6px;
+}
+.logic-path .logic-line {
+  margin: 7px 0;
+}
+.logic-dialog footer {
+  border-top: 1px solid var(--line);
+  padding: 13px 20px;
+}
+@media (max-width: 1150px) {
+  header .project span {
+    max-width: 16vw;
+  }
+  .logic-tabs {
+    gap: 10px;
+  }
+  .chart-actions {
+    gap: 4px;
+  }
+}
+@media (max-width: 800px) {
+  header .import {
+    font-size: 0;
+    padding: 0 7px;
+    gap: 0;
+  }
+}
+@media (max-width: 600px) {
+  .logic-tabs,
+  .drawing-tools {
+    gap: 7px;
+    padding: 0 8px;
+  }
+  .logic-tabs button {
+    font-size: 12px;
+    padding: 0 2px;
+  }
+  .logic-tabs button svg {
+    display: none;
+  }
+  .sequence {
+    padding: 12px;
+    --half: 66px;
+  }
+  .chart-step {
+    gap: 5px;
+  }
+  .chart-step b {
+    font-size: 12px;
+  }
+  .chart-row:after {
+    width: 10px;
+  }
+  .chart-transition {
+    padding: 10px 0 10px 21px;
+  }
+  .logic-line {
+    gap: 6px;
+  }
+  .logic-form {
+    padding: 14px;
+  }
+  .logic-path {
+    padding: 9px 5px 2px;
+  }
+  .logic-path .logic-line > button {
+    padding: 0 6px;
+  }
+  .new-logic button {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .new-logic button svg {
+    display: none;
+  }
+}
+.editor .lad-part svg {
+  width: 48px;
+  height: 28px;
+  stroke-width: 2;
+}
+
+.proposal-overview .link {
+  display: flex;
+  padding: 0;
+  height: 26px;
+}
+dialog.proposal-dialog[open] {
+  width: min(980px, 96vw);
+  height: 86dvh;
+  display: flex;
+  flex-direction: column;
+}
+.proposal-dialog > .row {
+  padding: 10px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}

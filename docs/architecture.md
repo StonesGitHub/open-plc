@@ -5,7 +5,8 @@
 ```mermaid
 flowchart LR
   U[设备工程师或技师] --> B[React 工作台]
-  B --> S[ST 解析和扫描]
+  B --> E[LAD / GRAPH / 变量表 / 源码]
+  E <--> S[ST 解析和扫描]
   S <--> P[工位或整线信号模型]
   S --> V[三维场景与时间轴]
   B <-->|同源 HTTP API| A[Node 工作区]
@@ -20,6 +21,10 @@ flowchart LR
   A <-->|隔离 MQTT 逐拍请求与回执| L[虚拟机器人、拧紧轴或读码器]
   G[工厂网关] -->|只读 MQTT| A
 ```
+
+## 图形与执行的一致性
+
+[解析器](../shared/st.ts)为同一份程序生成可执行操作和带源码范围的结构。[图形模型](../shared/diagram.ts)按分支次序提取网络与步序。图形编辑按原范围提交一次变更，并经解析器重新检查后进入原有的撤销、仿真与导出流程。服务端[图形 XML 读取器](../server/graphic-import.ts)只将支持的连接关系转换为离线副本，保留原件。支持范围见[图形开发说明](graphical-development.md)。
 
 ## 数据生命周期
 
