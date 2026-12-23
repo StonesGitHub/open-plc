@@ -23,6 +23,17 @@ npm run dev
 
 [图形开发步骤、截图和格式限制](docs/graphical-development.md) · [博途 LAD 示例](examples/FB_Motor.LAD.xml) · [PLCopen SFC 示例](examples/FB_Feed.SFC.xml)
 
+## 工程验证与 EPLAN 图纸比对
+
+用设备工程师角色进入「工程验证」。可从受支持的单块开始，也可直接用内置托盘工位复现以下两条路径。
+
+- 在「闭环试验」选择「作业机器人 · RobotDone 缺失」，运行 701 拍。第 **225** 拍模型已到位但反馈仍低，第 **260** 拍 PLC 超时报警。点「在图中回放」核对 LAD 和顺序图，再去「候选回归」将超时由 3,000 ms 改为 2,980 ms，检查第 **259** 拍的首次差异。
+- 在「图纸比对」载入图纸示例，导入[配套 PLC 变量表](examples/eplan-plc-tags.csv)。查找 RobotDone，点网络号跳到梯形图，点声明行查看源码。导入[文字层 PDF](examples/eplan-sample.pdf)可回看原页，提取结果需要逐点复核。
+
+[工程验证与验收手册](docs/engineering-validation.md) · [LAD 和 GRAPH 回放](docs/graph-replay.md) · [设备模型](docs/plant-model.md) · [图纸比对](docs/eplan.md) · [机械导入](docs/mechanics.md) · [原厂联调](docs/sil.md)
+
+![机器人到位但回执缺失的第 225 拍](docs/images/trial-result.png)
+
 ## 特斯拉上海电驱总成影像案例
 
 打开 [DU-SH 工程](http://127.0.0.1:4173/?demo=tesla-du)，选择「按轮廓生成三维简模 → 运行案例」。对比夹具卡死、到位断线和气密超限，最后用 DU-2402 同号复测。两张公开照片署名 Tesla China，工装与 SCL 来自教学仿真，现场工艺未知。[案例步骤与素材出处](docs/tesla-du.md) · [工程包](public/demo/DU-SH.zip) · [首报截图](docs/images/du-sh.png)
@@ -86,6 +97,8 @@ npm run dev
 | 工程导入 | [博途离线读取](docs/tia-offline.md)可查看 PLC、程序块、变量与网络，支持部分 LAD 和 SCL 副本。支持 TwinCAT 工程包和 ST、TcPOU | 已上传文件保存在 SQLite。[V20 工程站导出 SCL、LAD 和 GRAPH](docs/tia-sources.md)需现场验收 |
 | 厂商编译 | Windows 桥可请求 TIA V20 Openness、TwinCAT 3 XAE DTE，区分原工程与带候选代码的副本 | [部署与验收](docs/bridge.md)。当前完成协议测试、.NET 工程副本检查和交叉构建。两套授权工具的实际编译待工程站验证 |
 | 虚拟调试 | 20 ms 确定性扫描、BOOL/DINT/TIME 单块、TON/TOF/TP 与边沿检测、五步托盘闭环、断点式首报暂停、输入强制、故障注入、波形、CSV 与激励回放 | [解释器支持范围](docs/simulation.md)。未嵌入 PLCSIM Advanced、TwinCAT 原生运行时或机器人厂商控制器 |
+| 工程验证 | 八种设备模板、I/O 匹配、联锁检查、故障窗口、候选与批量回归、OBJ/STL 机械联动、只读采样校准 | 本地执行支持的单块。原生博途 GRAPH 叠加外部观测。大模型按需请求，人工审查后载入建议。未接现场设备 |
+| EPLAN 比对 | 连接点表和带文字层的 PDF，对照当前块、工程变量表或导入的标签，定位引用，导出完整报告 | 图纸本机处理。未解析原生 EPLAN 工程、扫描图或完整接线拓扑。字段相符不能证明实际接线正确 |
 | 虚拟 PLC 联调 | 生成 SCL 或 TcGVL/TcPOU 测试副本，支持设备闭环、记录重放、离线任务、在线桥、逐拍差异与交接 | [PLCSIM Advanced](docs/sil-siemens.md) 与 [TwinCAT Usermode](docs/sil-twincat.md) 适配器已交叉构建，尚待授权环境实测。只驱动专用仿真工程中的 BOOL/DINT 托盘块 |
 | 数字孪生 | 工厂、产线、工位与设备层级，15 个示例设备预设共用 5 种握手。支持 2–8 站串联、逐件流转、阻塞与缺料分析 | 响应时间为合成值。三维模型表达工位动作，不计算机器人碰撞、机械受力或安全完整性 |
 | 设备联调 | 机器人搬运、拧紧轴、视觉读码器的任务、工件、配方与结果比对，支持信号注入、独立进程 MQTT 应答、回执复测及交接 | [协议和验证](docs/jobs.md)。逐拍仿真协议只用于独立实验室，未对接厂商运动控制器 |
@@ -100,7 +113,7 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-`npm run test:ui` 先做 TypeScript 检查和生产构建，再用端口 4197、4198 及临时回环端口与隔离数据库运行浏览器测试。测试覆盖虚拟工位、独立块、跨浏览器交接、导入与导出、模拟工程站读块、异常回放、整线联调、独立 MQTT 设备、虚拟模块和窄屏。Windows 桥的 .NET 检查命令见[编译桥文档](docs/bridge.md)。[验收记录](docs/verification.md)列出本次执行范围。
+`npm run test:ui` 先做 TypeScript 检查和生产构建，再用端口 4197、4198 及临时回环端口与隔离数据库运行浏览器测试。测试覆盖虚拟工位、独立块、跨浏览器交接、导入与导出、模拟工程站读块、异常回放、整线联调、独立 MQTT 设备、虚拟模块和窄屏。Windows 桥的 .NET 检查命令见[编译桥文档](docs/bridge.md)。执行范围见[工程验证记录](docs/engineering-validation.md#本轮开发验证记录)和[早期版本记录](docs/verification.md)。
 
 ## 隔离工程站工具包
 

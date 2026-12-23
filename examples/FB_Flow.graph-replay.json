@@ -1,0 +1,90 @@
+{
+  "format": "openplc.graph-observation.v1",
+  "block": "FB_Flow",
+  "topology": [
+    [
+      "S1",
+      "等待",
+      true,
+      [
+        [
+          "T1",
+          "Direct",
+          ""
+        ]
+      ]
+    ],
+    [
+      "S5",
+      "夹紧",
+      false,
+      [
+        [
+          "T2",
+          "Direct",
+          ""
+        ]
+      ]
+    ],
+    [
+      "T1",
+      "工件到位",
+      false,
+      [
+        [
+          "S5",
+          "Direct",
+          ""
+        ]
+      ]
+    ],
+    [
+      "T2",
+      "复位",
+      false,
+      [
+        [
+          "S1",
+          "Jump",
+          ""
+        ]
+      ]
+    ]
+  ],
+  "kind": "synthetic",
+  "origin": "FB_Flow 示例 · 合成记录",
+  "periodMs": 20,
+  "scans": [
+    {
+      "tick": 1,
+      "steps": [
+        "S1"
+      ],
+      "transitions": []
+    },
+    {
+      "tick": 2,
+      "steps": [
+        "S5"
+      ],
+      "transitions": [
+        "T1"
+      ]
+    },
+    {
+      "tick": 3,
+      "steps": [
+        "S5"
+      ]
+    },
+    {
+      "tick": 4,
+      "steps": [
+        "S1"
+      ],
+      "transitions": [
+        "T2"
+      ]
+    }
+  ]
+}

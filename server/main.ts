@@ -15,7 +15,7 @@ import { inspectProject } from './tia-offline.ts'
 import { compileVendor, vendorReady, requestTiaSources } from './vendor.ts'
 import { checkTiaQuery } from '../bridge/protocol.ts'
 import { fieldStatus, startField } from './field.ts'
-import { modelReady, propose } from './agent.ts'
+import { modelReady, propose, advise } from './agent.ts'
 import type { Ticket } from '../shared/workspace.ts'
 
 const app = express(),
@@ -77,6 +77,7 @@ app.post('/api/lab', async (req, res) => {
   if (!res.destroyed) res.json(record)
 })
 app.post('/api/propose', async (req, res) => res.json(await propose(req.body)))
+app.post('/api/verification/advice', async (req, res) => res.json(await advise(req.body)))
 app.post('/api/import', upload.single('file'), async (req, res) => {
   if (!req.file) throw Error('需要上传文件')
   const name = Buffer.from(req.file.originalname, 'latin1').toString('utf8')

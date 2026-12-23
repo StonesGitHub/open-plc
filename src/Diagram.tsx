@@ -10,8 +10,6 @@ import {
   ListTree,
   Monitor,
   Plus,
-  RotateCcw,
-  StepForward,
   TableProperties,
 } from 'lucide-react'
 import {
@@ -25,7 +23,9 @@ import {
   type Guard,
   type Network,
 } from '../shared/diagram.ts'
-import type { Term, Value, Variable } from '../shared/st.ts'
+import type { Term, Value, Variable, ScanReads } from '../shared/st.ts'
+import { guardResult, type DiagramReplay } from '../shared/replay.ts'
+import { MonitorPanel, useMonitor } from './Replay.tsx'
 import { labels } from '../shared/workspace.ts'
 import { stepNames } from '../shared/engine.ts'
 import { duSteps } from '../shared/du-profile.ts'
@@ -76,24 +76,44 @@ function expression(d: Drawing, term: Term, invert = false): string {
   return invert ? '非 ' + text : text
 }
 
-type Context = { d: Drawing; edit: (request: Request) => void; tech: boolean; values?: Value[] }
+type Context = {
+  d: Drawing
+  edit: (request: Request) => void
+  tech: boolean
+  values?: readonly Value[]
+  reads?: ScanReads
+}
 function Guards({ guards, ctx }: { guards: Guard[]; ctx: Context }) {
   const { d, tech, edit } = ctx
   return (
     <span className="guards">
-      {guards.map(({ test, inverted, choice }, i) => (
-        <span key={i}>
-          {i > 0 && <small>且</small>}
-          <button
-            disabled={tech || choice !== undefined}
-            title={'原条件 · ' + slice(d.source, test)}
-            onClick={() => edit({ kind: 'term', term: test, shared: true, inverted })}
-          >
-            {expression(d, test, inverted)}
-            {choice !== undefined && (choice === 'else' ? ' 为其他值' : ' = ' + choice)}
-          </button>
-        </span>
-      ))}
+      {guards.map((guard, i) => {
+        const { test, inverted, choice } = guard
+        const result = guardResult(guard, ctx.reads)
+        return (
+          <span key={i}>
+            {i > 0 && <small>且</small>}
+            <button
+              disabled={tech || choice !== undefined}
+              data-result={ctx.reads && (result === undefined ? 'skipped' : String(result))}
+              title={
+                slice(d.source, test) +
+                (ctx.reads
+                  ? result === undefined
+                    ? ' · 未求值'
+                    : result
+                      ? ' · 满足'
+                      : ' · 不满足'
+                  : '')
+              }
+              onClick={() => edit({ kind: 'term', term: test, shared: true, inverted })}
+            >
+              {expression(d, test, inverted)}
+              {choice !== undefined && (choice === 'else' ? ' 为其他值' : ' = ' + choice)}
+            </button>
+          </span>
+        )
+      })}
     </span>
   )
 }
@@ -132,7 +152,7 @@ function ContactTree({
   parent?: Term
   sibling?: Term
 }) {
-  const { d, edit, tech, values } = ctx
+  const { d, edit, tech, reads } = ctx
   if (term.op === 'OR' || term.op === 'AND') {
     const left = <ContactTree ctx={ctx} term={term.left!} parent={term} sibling={term.right} />
     const right = <ContactTree ctx={ctx} term={term.right!} parent={term} sibling={term.left} />
@@ -150,17 +170,18 @@ function ContactTree({
   }
   const closed = term.op === 'NOT'
   const name = closed ? term.right?.name : term.name
-  let active = false
-  // Only display a value from the selected scan snapshot. A dormant branch
-  // may contain arithmetic that was never evaluated by the running program.
-  if (values && name) active = !!term.read(values)
+  const active = reads?.get(term)
   return (
     <div className="lad-branch">
       <button
         className={'lad-part' + (active ? ' energized' : '')}
         disabled={tech}
         onClick={() => edit({ kind: 'term', term, sibling, parent })}
-        title={slice(d.source, term)}
+        data-result={reads && (active === undefined ? 'skipped' : String(active))}
+        title={
+          slice(d.source, term) +
+          (reads ? (active === undefined ? ' · 未求值' : active ? ' · 真' : ' · 假') : '')
+        }
         aria-label={name ? (closed ? '常闭触点 ' : '常开触点 ') + name : '条件 ' + expression(d, term)}
       >
         <b>{name ? alias(d, name) : term.op ? '比较 / 运算' : '常量'}</b>
@@ -175,18 +196,20 @@ function ContactTree({
   )
 }
 function Rung({ ctx, network, n }: { ctx: Context; network: Network; n: number }) {
-  const { d, edit, tech, values } = ctx
+  const { d, edit, tech } = ctx
   const { row, guards } = network
   const isCall = row.kind === 'call'
   const name = isCall ? row.name : row.dest.name
   const coil = !isCall && row.dest.type === 'BOOL'
   const term = isCall ? row.input : row.value
-  const active = values && !isCall && values[row.dest.index]
+  const active = ctx.reads?.get(term)
+  const executed = active !== undefined
   return (
-    <section className="lad-network" data-network={row.start}>
+    <section className="lad-network" data-network={row.start} data-executed={ctx.reads && executed}>
       <div className="lad-title">
         <span>网络 {String(n).padStart(2, '0')}</span>
         <b>{alias(d, name)}</b>
+        {ctx.reads && <small className="scan-write">{executed ? '已执行' : '未执行'}</small>}
         {guards.length > 0 && (
           <>
             <small>仅在</small>
@@ -219,7 +242,7 @@ function Rung({ ctx, network, n }: { ctx: Context; network: Network; n: number }
               <ContactSymbol coil />
               <small>
                 {name}
-                {values ? ' = ' + Number(active) : ''}
+                {executed ? ' = ' + Number(active) : ''}
               </small>
             </button>
           ) : (
@@ -235,7 +258,7 @@ function Rung({ ctx, network, n }: { ctx: Context; network: Network; n: number }
               ) : (
                 <>
                   写入　{name}
-                  {values && <small>{String(active)}</small>}
+                  {executed && <small>{String(active)}</small>}
                 </>
               )}
             </span>
@@ -336,10 +359,13 @@ function SequenceView({
               </button>
               <div className="chart-actions">
                 {initial === label && <span className="initial-tag">初始步</span>}
+                {ctx.reads?.get(chart.sequence.selector) === label && (
+                  <span className="scan-selected">本拍选中</span>
+                )}
                 {values?.[chart.state.index] === label && (
                   <span className="current-tag">
                     <Check />
-                    当前步
+                    {ctx.reads?.size ? '拍末步' : '当前步'}
                   </span>
                 )}
                 {!!outputs.length && (
@@ -384,11 +410,12 @@ function SequenceView({
               transitions.map(({ row, guards }, j) => {
                 const target = staticTarget(d.source, row)
                 return (
-                  <div className="chart-transition" key={j}>
+                  <div className="chart-transition" key={j} data-taken={ctx.reads?.has(row.value)}>
                     <span className="chart-tick">
                       T{i + 1}
                       {transitions.length > 1 ? '.' + (j + 1) : ''}
                     </span>
+                    {ctx.reads?.has(row.value) && <b className="scan-taken">已执行</b>}
                     {guards.length ? <Guards ctx={ctx} guards={guards} /> : <small>无条件</small>}
                     <button
                       className="chart-target"
@@ -456,12 +483,16 @@ function Variables({ ctx }: { ctx: Context }) {
 function Canvas({
   d,
   mode,
+  replay,
+  locateNetwork,
   switchMode,
   tech,
   save,
 }: {
   d: Drawing
   mode: Mode
+  replay?: DiagramReplay
+  locateNetwork?: number
   switchMode: (mode: Mode) => void
   tech: boolean
   save: (source: string) => void
@@ -471,47 +502,34 @@ function Canvas({
   const canvas = useRef<HTMLDivElement>(null)
   const [focus, locate] = useState<number | 'last'>()
   useEffect(() => {
+    if (locateNetwork === undefined) return
+    const network = d.networks[locateNetwork - 1]
+    if (network) {
+      showAll(true)
+      locate(network.row.start)
+    }
+  }, [d, locateNetwork])
+  useEffect(() => {
     if (mode !== 'lad' || focus === undefined) return
     const target =
       focus === 'last'
         ? canvas.current?.querySelector('.lad-network:last-child')
         : canvas.current?.querySelector('[data-network="' + focus + '"]')
     target?.scrollIntoView({ block: 'center' })
+    if (target) {
+      target.setAttribute('tabindex', '-1')
+      ;(target as HTMLElement).focus({ preventScroll: true })
+    }
     target?.animate([{ background: '#ddebff' }, { background: 'white' }], { duration: 1400 })
     locate(undefined)
   }, [mode, focus])
   const [index, select] = useState(0)
   const chart = d.charts[index] ?? d.charts[0]
-  const [monitor, setMonitor] = useState(false)
-  const [tick, setTick] = useState(0)
-  const [memory, setMemory] = useState(d.program.initial)
-  const [error, fail] = useState('')
-  const reset = () => {
-    setMemory(d.program.initial)
-    setTick(0)
-    fail('')
-  }
+  const monitor = useMonitor(d, replay, mode !== 'code' && !request)
   useEffect(() => {
     edit(undefined)
-    reset()
   }, [d])
-  function step() {
-    const next = memory.slice()
-    try {
-      d.program.execute(next)
-      setTick(tick + 1)
-      setMemory(next)
-      fail('')
-    } catch (e) {
-      fail(err(e))
-    }
-  }
-  function input(v: Variable) {
-    const next = memory.slice()
-    next[v.index] = !memory[v.index]
-    setMemory(next)
-  }
-  const ctx = { d, edit, tech, values: monitor ? memory : undefined }
+  const ctx: Context = { d, edit, tech, values: monitor.frame?.values, reads: monitor.reads }
   const graph = mode === 'graph'
   const lad = mode === 'lad'
   const direct = ({ row, guards }: Network) =>
@@ -569,42 +587,23 @@ function Canvas({
         </button>
         <div className="grow" />
         <button
-          className={monitor ? 'active' : ''}
-          aria-pressed={monitor}
-          onClick={() => {
-            reset()
-            setMonitor(!monitor)
-          }}
+          className={monitor.live ? 'active' : ''}
+          aria-pressed={!!monitor.live}
+          onClick={() => (monitor.live ? monitor.close() : monitor.open())}
         >
           <Monitor />
-          {monitor ? '退出监测' : '离线监测'}
+          {monitor.live ? '退出监测' : '离线监测'}
         </button>
       </div>
-      {monitor && (
-        <div className="logic-test">
-          <div className="row">
-            <b>第 {tick} 拍</b>
-            <small>20 ms · 独立单块 · 扫描快照</small>
-            <button className="primary" onClick={step}>
-              <StepForward />
-              单步
-            </button>
-            <button title="复位监测" onClick={reset}>
-              <RotateCcw />
-            </button>
-          </div>
-          <div className="logic-inputs">
-            {d.program.variables
-              .filter((v) => v.type === 'BOOL' && v.scope === 'VAR_INPUT')
-              .map((v) => (
-                <button key={v.name} aria-pressed={!!memory[v.index]} onClick={() => input(v)}>
-                  {alias(d, v.name)}　{Number(memory[v.index])}
-                </button>
-              ))}
-          </div>
-          {error && <div className="bad">{error}</div>}
-        </div>
-      )}
+      <MonitorPanel
+        monitor={monitor}
+        label={(name) => alias(d, name)}
+        locate={(start) => {
+          showAll(true)
+          locate(start)
+          switchMode('lad')
+        }}
+      />
       <div ref={canvas} className="drawing" key={mode}>
         {lad &&
           d.networks.map((network, i) =>
@@ -665,14 +664,27 @@ export function Diagram({
   source,
   tech,
   save,
+  replay,
+  locateLine,
+  locateNetwork,
   children,
 }: {
   source: string
+  replay?: DiagramReplay
+  locateNetwork?: number
+  locateLine?: number
   tech: boolean
   save: (source: string) => void
   children: ReactNode
 }) {
   const [tab, choose] = useState<Mode>()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (locateNetwork !== undefined) choose('lad')
+    else if (locateLine !== undefined) choose('code')
+    else if (replay) choose(undefined)
+  }, [locateNetwork, locateLine, replay?.text, replay?.tick])
+
   const result = useMemo(() => {
     try {
       return { drawing: draw(source) }
@@ -682,6 +694,18 @@ export function Diagram({
   }, [source])
   const d = result.drawing
   const mode = tab ?? (d?.charts.length ? 'graph' : 'lad')
+  useEffect(() => {
+    if (mode !== 'code' || !locateLine || locateLine < 1) return
+    const area = box.current?.querySelector('textarea')
+    if (!area) return
+    const lines = area.value.split('\n')
+    if (locateLine > lines.length) return
+    const start = lines.slice(0, locateLine - 1).reduce((n, line) => n + line.length + 1, 0)
+    area.focus()
+    area.setSelectionRange(start, start + lines[locateLine - 1].length)
+    area.scrollTop =
+      (locateLine - 1) * parseFloat(getComputedStyle(area).lineHeight) - area.clientHeight / 2
+  }, [mode, locateLine])
   return (
     <>
       <div className="logic-tabs">
@@ -692,9 +716,17 @@ export function Diagram({
           </button>
         ))}
       </div>
-      {mode !== 'code' &&
-        (d ? (
-          <Canvas d={d} mode={mode} switchMode={choose} tech={tech} save={save} />
+      <div className="logic-surface" hidden={mode === 'code'}>
+        {d ? (
+          <Canvas
+            d={d}
+            locateNetwork={locateNetwork}
+            replay={replay}
+            mode={mode}
+            switchMode={choose}
+            tech={tech}
+            save={save}
+          />
         ) : (
           <div className="diagram-empty">
             <CircuitBoard />
@@ -702,8 +734,9 @@ export function Diagram({
             <p>{source ? result.error : '请从工程站读取支持的功能块，或导入导出的块文件。'}</p>
             {source && <button onClick={() => choose('code')}>查看源码</button>}
           </div>
-        ))}
-      <div className="code-box" hidden={mode !== 'code'}>
+        )}
+      </div>
+      <div ref={box} className="code-box" hidden={mode !== 'code'}>
         {children}
       </div>
     </>

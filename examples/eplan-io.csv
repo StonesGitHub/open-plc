@@ -1,0 +1,13 @@
+页码,设备标识符,连接点代号,PLC 地址,符号地址,方向,数据类型,功能文本
+=PK+01/12,-B11,1,%I0.0,PartPresent,DI,BOOL,托盘到位
+=PK+01/12,-B12,2,%I0.1,Clamped,DI,DINT,夹紧到位 · 示例类型冲突
+=PK+01/13,-A21,3,%Q1.2,RobotDone,DO,BOOL,机器人完成 · 示例方向冲突
+=PK+01/13,-A31,4,%I0.3,ScanOK,DI,BOOL,扫码通过
+=PK+01/14,-B15,5,%I0.4,ExitClear,DI,BOOL,出口清空
+=PK+01/14,-M11,1,%Q0.0,Conveyor,DO,BOOL,输送启动
+=PK+01/15,-Y21,2,%Q0.1,Clamp,DO,BOOL,夹紧指令
+=PK+01/15,-A21,3,%Q0.2,RobotReq,DO,BOOL,机器人请求
+=PK+01/16,-A31,4,%Q0.3,ScanReq,DO,BOOL,扫码触发
+=PK+01/16,-Y41,5,%Q0.4,Release,DO,BOOL,托盘放行
+=PK+01/17,-Y42,6,%Q0.4,BackupGate,DO,BOOL,备用挡停 · 示例地址重复
+=PK+01/17,-B51,7,%I1.0,GateClosed,DI,BOOL,挡停到位 · 示例仅图纸

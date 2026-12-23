@@ -1,3 +1,4 @@
+import { silReplay, type ReplayTarget } from '../shared/verification.ts'
 import tiaExample from '../examples/sil-tia-matiec.json'
 import tcExample from '../examples/sil-twincat-matiec.json'
 import { useEffect, useState, useMemo, useRef } from 'react'
@@ -43,6 +44,8 @@ type Props = {
   station: Station
   trace: Frame[]
   initial?: SilEvidence
+  fixedTrace?: boolean
+  onGraph?: (target: ReplayTarget) => void
   ready: boolean
   tech: boolean
   onClose: () => void
@@ -150,8 +153,18 @@ function Timing({
   )
 }
 
-export function Sil({ station: s, trace, initial, ready, tech, onClose, handoff }: Props) {
-  const [mode, setMode] = useState<'plant' | 'replay'>('plant')
+export function Sil({
+  fixedTrace,
+  onGraph,
+  station: s,
+  trace,
+  initial,
+  ready,
+  tech,
+  onClose,
+  handoff,
+}: Props) {
+  const [mode, setMode] = useState<'plant' | 'replay'>(fixedTrace ? 'replay' : 'plant')
   const [duration, setDuration] = useState(14)
   const [compiled, setCompiled] = useState<Prepared>()
   const [job, setJob] = useState<SilJob>()
@@ -227,6 +240,16 @@ export function Sil({ station: s, trace, initial, ready, tech, onClose, handoff 
   async function show({ job, run }: SilEvidence, origin: Report['origin']) {
     if (job?.vendor !== s.vendor) throw Error('回执平台与当前工位不符')
     const diff = await compareRun(job, run, s.source)
+    if (fixedTrace && mode === 'replay' && origin !== '独立 IEC 示例') {
+      const intended = fromRecording(trace)
+      if (
+        job.plan.kind !== 'replay' ||
+        intended.kind !== 'replay' ||
+        run.input.length !== intended.stimulus.length ||
+        run.input.some((v, i) => v !== intended.stimulus[i])
+      )
+        throw Error('回执与当前工程验证输入不一致，请核对工况和文件')
+    }
     setReport({ job, run, diff, origin })
     seek(diff.firstDifferences[0]?.tick ?? diff.firstAlarm ?? 0)
     setMessage('')
@@ -302,7 +325,7 @@ export function Sil({ station: s, trace, initial, ready, tech, onClose, handoff 
       <div className="bar">
         <button onClick={onClose}>
           <ArrowLeft />
-          调试台
+          {fixedTrace ? '工程验证' : '调试台'}
         </button>
         <em />
         <h3>虚拟 PLC 联调</h3>
@@ -357,6 +380,9 @@ export function Sil({ station: s, trace, initial, ready, tech, onClose, handoff 
               </p>
             ) : (
               <>
+                {fixedTrace && (
+                  <p className="warning">输入重放使用工程验证中录制的输入。设备闭环切换到原托盘模型。</p>
+                )}
                 <div className="row sil-mode">
                   {(['plant', 'replay'] as const).map((k) => (
                     <button
@@ -443,9 +469,23 @@ export function Sil({ station: s, trace, initial, ready, tech, onClose, handoff 
         </div>
         <article className="sil-result">
           <div className="row">
+            {report && onGraph && (
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    onGraph(silReplay(s.source, report, tick))
+                  } catch (e) {
+                    setMessage(err(e))
+                  }
+                }}
+              >
+                图形回放
+              </button>
+            )}
             <h2>{report ? '逐拍对比' : '本地参考波形'}</h2>
             <div className="grow" />
-            {!report && compiled?.digest === example.job.digest && (
+            {!report && !fixedTrace && compiled?.digest === example.job.digest && (
               <button
                 disabled={busy}
                 onClick={() => void show(example, '独立 IEC 示例').catch((e) => setMessage(err(e)))}

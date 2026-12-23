@@ -1,0 +1,12 @@
+Name,Address,Data type
+PartPresent,%I0.0,BOOL
+Clamped,%I0.1,BOOL
+RobotDone,%I0.2,BOOL
+ScanOK,%I0.3,BOOL
+ExitClear,%I0.4,BOOL
+Conveyor,%Q0.0,BOOL
+Clamp,%Q0.1,BOOL
+RobotReq,%Q0.2,BOOL
+ScanReq,%Q0.3,BOOL
+Release,%Q0.4,BOOL
+Alarm,%Q0.5,BOOL

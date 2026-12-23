@@ -1,0 +1,219 @@
+.mech {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 14px;
+  min-width: 0;
+}
+.mech-head,
+.mech-tools,
+.mech-overlay,
+.mech-bottom,
+.mech-check,
+.mech-report > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.mech-head,
+.mech-overlay,
+.mech-bottom,
+.mech-report > div {
+  justify-content: space-between;
+}
+.mech-head {
+  margin-bottom: 12px;
+}
+.mech-head > div:first-child {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.mech-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mech-tools button,
+.mech-tools .file-input {
+  padding: 0 9px;
+}
+.mech .mech-tools input[type='checkbox'] {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+.mech-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 308px;
+  gap: 16px;
+}
+.mech-board {
+  min-height: 352px;
+  overflow: hidden;
+  position: relative;
+  border-radius: 7px;
+  background: linear-gradient(#f4f8fe, #e5eef8);
+  border: 1px solid #d8e3ee;
+}
+.mech-frame,
+.mech-error {
+  position: absolute;
+  inset: 0;
+}
+.mech-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mech-error {
+  text-align: center;
+  align-content: center;
+  color: var(--muted);
+}
+.mech-overlay,
+.mech-bottom {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  pointer-events: none;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.mech-overlay {
+  top: 12px;
+  align-items: flex-start;
+}
+.mech-overlay > div {
+  max-width: 70%;
+  display: grid;
+  gap: 1px;
+  color: #324e6a;
+}
+.mech-overlay button {
+  pointer-events: auto;
+  height: 30px;
+  padding: 0 8px;
+}
+.mech-bottom {
+  bottom: 11px;
+  color: #475e78;
+  font-size: 11px;
+}
+.mech-pane {
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 10px;
+}
+.mech-pane label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #526379;
+  font-size: 12px;
+}
+.mech-pane input,
+.mech-pane select {
+  height: 32px;
+  width: 100%;
+  color: var(--ink);
+  font-size: 13px;
+  min-width: 0;
+  padding: 3px 6px;
+}
+.mech-line {
+  display: flex;
+  gap: 7px;
+}
+.mech-line > label {
+  flex: 1;
+}
+.mech-report {
+  padding: 9px 10px;
+  background: #f3f7fc;
+  border-radius: 6px;
+  min-width: 0;
+  word-break: break-all;
+}
+.mech-report > div {
+  font: 12px var(--mono);
+}
+.mech-report progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin: 7px 0;
+  accent-color: #078d76;
+}
+.mech-report small {
+  display: block;
+  font-size: 11px;
+}
+.mech-pane .mech-tools {
+  justify-content: space-between;
+}
+.mech-check {
+  background: #f1f6fa;
+  border-radius: 5px;
+  margin: 14px 0 8px;
+  padding: 10px 12px;
+}
+.mech-check button {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
+}
+.mech-check b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mech-hit {
+  background: #fff2df;
+  color: #9d4a08;
+}
+.mech-help {
+  display: block;
+  line-height: 1.7;
+}
+@media (max-width: 930px) {
+  .mech-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mech-board {
+    min-height: 310px;
+  }
+  .mech {
+    padding: 10px;
+  }
+}
+@media (max-width: 500px) {
+  .mech-board {
+    min-height: 270px;
+  }
+  .mech-bottom {
+    line-height: 1;
+    gap: 5px;
+  }
+  .mech-bottom span:last-child {
+    display: none;
+  }
+  .mech-head .mech-tools {
+    gap: 6px;
+  }
+  .mech-tools button,
+  .mech-tools .file-input {
+    padding: 0 6px;
+  }
+  .mech-tools {
+    flex-wrap: wrap;
+  }
+}
+.mech-port {
+  margin-block: 12px;
+}

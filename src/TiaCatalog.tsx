@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { CircuitBoard, FolderOpen } from 'lucide-react'
 import type { Project, TiaProgram } from '../shared/workspace.ts'
 import { LadderPreview } from './Diagram.tsx'
+import { GraphReplay } from './Replay.tsx'
 import { PinDiagram } from './PinDiagram.tsx'
 import './tia-catalog.css'
 
@@ -235,36 +236,49 @@ export function GraphPreview({ graph }: { graph: import('../shared/workspace.ts'
         只读步序图 · {graph.nodes.filter((n) => n.id.startsWith('S')).length}{' '}
         步。显示原始连接，未还原转移条件、动作和监控逻辑。
       </small>
-      <div className="tia-flow">
-        {ordered.map((n) => (
-          <div key={n.id} data-kind={n.id[0]} data-active={active === n.id}>
-            <b>
-              {n.initial ? '初始步 ' : ''}
-              {n.id}
-            </b>
-            <span>{n.label}</span>
-            <div>
-              {n.links.map((link, i) => (
-                <button
-                  key={i}
-                  disabled={link.target === 'END'}
-                  onClick={(e) => {
-                    setActive(link.target)
-                    e.currentTarget
-                      .closest('.tia-flow')
-                      ?.children[ordered.findIndex((o) => o.id === link.target)]?.scrollIntoView({
-                        block: 'nearest',
-                      })
-                  }}
-                >
-                  {link.port && '出口 ' + link.port + ' '}
-                  {link.kind === 'Jump' ? '跳转 ↗' : '→'} {link.target === 'END' ? '结束' : link.target}
-                </button>
-              ))}
-            </div>
+      <GraphReplay graph={graph} key={JSON.stringify(graph)}>
+        {(observed) => (
+          <div className="tia-flow">
+            {ordered.map((n) => (
+              <div
+                key={n.id}
+                data-kind={n.id[0]}
+                data-active={active === n.id}
+                data-observed={observed.has(n.id)}
+              >
+                <b>
+                  {n.initial ? '初始步 ' : ''}
+                  {n.id}
+                </b>
+                <span>
+                  {n.label}
+                  {observed.has(n.id) && <small className="scan-selected">记录命中</small>}
+                </span>
+                <div>
+                  {n.links.map((link, i) => (
+                    <button
+                      key={i}
+                      disabled={link.target === 'END'}
+                      onClick={(e) => {
+                        setActive(link.target)
+                        e.currentTarget
+                          .closest('.tia-flow')
+                          ?.children[ordered.findIndex((o) => o.id === link.target)]?.scrollIntoView({
+                            block: 'nearest',
+                          })
+                      }}
+                    >
+                      {link.port && '出口 ' + link.port + ' '}
+                      {link.kind === 'Jump' ? '跳转 ↗' : '→'}{' '}
+                      {link.target === 'END' ? '结束' : link.target}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        )}
+      </GraphReplay>
     </section>
   )
 }

@@ -11,7 +11,7 @@ import {
 } from './st.ts'
 import type { Vendor } from './contract.ts'
 
-export type Guard = { test: Term; inverted?: boolean; choice?: number | 'else' }
+export type Guard = { test: Term; inverted?: boolean; choice?: number | 'else'; excluded?: number[] }
 export type Network = { row: Write | Call; guards: Guard[] }
 export type Step = {
   choice: Choice
@@ -62,7 +62,11 @@ export function draw(source: string) {
           steps.some((step) => step.transitions.length || stepTitle(source, step.choice).name)
         )
           charts.push({ sequence: row, guards, steps, state })
-        if (row.otherwise) visit(row.otherwise, [...guards, { test: row.selector, choice: 'else' }])
+        if (row.otherwise)
+          visit(row.otherwise, [
+            ...guards,
+            { test: row.selector, choice: 'else', excluded: row.choices.map((c) => c.label) },
+          ])
       } else networks.push({ row, guards })
     }
   }

@@ -6,12 +6,13 @@ import { Jobs } from './Jobs.tsx'
 import { isJobSource, sampledJob } from '../shared/job-engine.ts'
 import type { JobRecord } from '../shared/job-contract.ts'
 import { CaptureLab } from './CaptureLab.tsx'
+import type { ReplayTarget, TrialSettings } from '../shared/verification.ts'
 import { Sil } from './Sil.tsx'
 import type { Snapshot } from '../shared/workspace.ts'
 import { Line } from './Line.tsx'
 import { Block } from './Block.tsx'
 import { verify } from '../shared/recipes.ts'
-import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { lazy, Suspense, useState, useEffect, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Play,
@@ -33,6 +34,7 @@ import {
   TriangleAlert,
   ArrowRightLeft,
   ClipboardCheck,
+  ListChecks,
   CircleHelp,
   X,
   FolderOpen,
@@ -75,9 +77,11 @@ import {
 } from './PackDemo.tsx'
 import './style.css'
 
+const Verification = lazy(() => import('./Verification.tsx'))
 const pages = [
   ['程序开发', CircuitBoard],
   ['虚拟调试', MonitorCog],
+  ['工程验证', ListChecks],
   ['设备联调', Cable],
   ['现场诊断', Stethoscope],
   ['数字孪生', Boxes],
@@ -193,6 +197,10 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
   const [lab, setLab] = useState<'line' | 'block' | 'sil' | 'capture' | undefined>(
     demo && photoDemo ? 'capture' : undefined,
   )
+  const verificationSessions = useRef(new Map<string, TrialSettings>())
+  const [openedVerification, setOpenedVerification] = useState(false)
+  const [trialInput, setTrialInput] = useState<Frame[]>()
+  const [inspect, setInspect] = useState<{ replay?: ReplayTarget; line?: number; network?: number }>()
   const [jobRecord, setJobRecord] = useState<JobRecord>()
   const [attachment, setAttachment] = useState<Snapshot>()
   const [page, setPage] = useState<Page>(
@@ -330,6 +338,8 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
     setError(next.error)
   }
   function change(next: Station, undo = false, stage: DemoStage = 'manual') {
+    setInspect(undefined)
+    setTrialInput(undefined)
     setDemoStage(stage)
     if (next.id !== s.id) setUndoStack([])
     else if (!undo) setUndoStack((list) => [...list.slice(-19), s])
@@ -368,6 +378,9 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
     setPlaying(false)
     setModal('')
     setPage(next)
+    if (next === '工程验证') setOpenedVerification(true)
+    setInspect(undefined)
+    setTrialInput(undefined)
     setLab(undefined)
     setJobRecord(undefined)
     if (evidence && next !== '虚拟调试') {
@@ -378,6 +391,11 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
       setTrace(recording.current)
     }
     if (next !== '现场诊断') setField(undefined)
+  }
+  function locate(target: { replay?: ReplayTarget; line?: number; network?: number }) {
+    go('程序开发')
+    setInspect(target)
+    if (target.replay) setToast('单块第 1 拍对应试验第 0 拍，显示本地重放与输入记录的对照')
   }
   function dialog(name: string) {
     setPlaying(false)
@@ -738,7 +756,13 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
         <button
           className="share"
           onClick={() => assign()}
-          disabled={!!lab || page === '现场诊断' || page === '设备联调' || isJobSource(s.source)}
+          disabled={
+            !!lab ||
+            page === '工程验证' ||
+            page === '现场诊断' ||
+            page === '设备联调' ||
+            isJobSource(s.source)
+          }
         >
           <ArrowRightLeft />
           交接
@@ -754,18 +778,53 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
       </header>
       <main>
         <nav>
-          {pages.map(([name, Icon]) => (
-            <button key={name} className={page === name ? 'current' : ''} onClick={() => go(name)}>
-              <Icon />
-              {name}
-            </button>
-          ))}
+          {pages
+            .filter(([name]) => name !== '工程验证' || !tech)
+            .map(([name, Icon]) => (
+              <button key={name} className={page === name ? 'current' : ''} onClick={() => go(name)}>
+                <Icon />
+                {name}
+              </button>
+            ))}
           <div className="grow" />
           <button onClick={() => dialog('使用指南')}>
             <CircleHelp />
             使用指南
           </button>
         </nav>
+        {openedVerification && !tech && (
+          <Suspense
+            fallback={page === '工程验证' && !lab ? <div className="row">正在载入工程验证…</div> : null}
+          >
+            <Verification
+              key={s.id}
+              station={s}
+              sessions={verificationSessions.current}
+              active={!lab && page === '工程验证'}
+              model={status.model}
+              onLocate={(line, network) => locate({ line, network })}
+              onReplay={(replay) => locate({ replay })}
+              onVendor={(frames) => {
+                setTrialInput(frames)
+                setLab('sil')
+              }}
+              onCopy={(source, settings) => {
+                const id = crypto.randomUUID()
+                verificationSessions.current.set(id, settings)
+                change({
+                  ...s,
+                  id,
+                  name: s.name.slice(0, 70) + ' · 候选副本',
+                  source,
+                  project: undefined,
+                  path: undefined,
+                })
+                go('程序开发')
+                setToast('已复制候选源码和验证配置，原工位未改动')
+              }}
+            />
+          </Suspense>
+        )}
         {page === '设备联调' && (
           <Jobs
             key={s.id}
@@ -805,7 +864,9 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
             station={s}
             ready={status.sil}
             tech={tech}
-            trace={recording.current}
+            trace={trialInput ?? recording.current}
+            fixedTrace={!!trialInput}
+            onGraph={(replay) => locate({ replay })}
             initial={evidence?.snapshot.sil}
             handoff={(text, snap) => assign(text, undefined, snap)}
             onClose={() => setLab(undefined)}
@@ -983,6 +1044,9 @@ function App({ status, demo }: { status: Status; demo?: Station }) {
             ) : (
               <Editor
                 key={s.id}
+                replay={inspect?.replay}
+                locateLine={inspect?.line}
+                locateNetwork={inspect?.network}
                 block={() => setLab('block')}
                 s={s}
                 change={change}

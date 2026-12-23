@@ -16,13 +16,16 @@ type Scope = 'VAR_INPUT' | 'VAR_OUTPUT' | 'VAR'
 export type Variable = Readonly<{ name: string; index: number; type: Type; scope: Scope }>
 type Token = { text: string; line: number; offset: number; marker?: TiaMarker }
 export type Value = boolean | number
-type Statement = (memory: Value[]) => void
+// A caller may collect the values actually evaluated during a single scan.
+// Never inspect an inactive branch or evaluate an operand again after a write.
+export type ScanReads = Map<Term, Value>
+type Statement = (memory: Value[], reads?: ScanReads) => void
 // Source ranges belong to validated operations, not to text matches in comments.
 // The editor can patch one operand without reprinting the rest of a vendor block.
 export type Span = { start: number; end: number }
 type Expression = {
   type: Type
-  read: (memory: Value[]) => Value
+  read: (memory: Value[], reads?: ScanReads) => Value
   name?: string
   literal?: number
   op?: string
@@ -30,6 +33,12 @@ type Expression = {
   right?: Term
 }
 export type Term = Span & Expression
+function evaluate(term: Term, memory: Value[], reads?: ScanReads): Value {
+  const value = term.read(memory, reads)
+  reads?.set(term, value)
+  return value
+}
+
 export type Write = Span & { kind: 'write'; dest: Variable; operand: Span; value: Term }
 export type Call = Span & {
   kind: 'call'
@@ -376,8 +385,8 @@ export function parseST(source: string): Program {
       check(arg, toTime ? 'DINT' : 'TIME', line)
       return {
         type: toTime ? 'TIME' : 'DINT',
-        read: (m) => {
-          const value = Number(arg.read(m))
+        read: (m, reads) => {
+          const value = Number(evaluate(arg, m, reads))
           if (toTime && (value < 0 || value > timeMax)) fail(line, 'TIME 超出非负毫秒范围')
           return value
         },
@@ -399,9 +408,10 @@ export function parseST(source: string): Program {
     if (accept('NOT') || accept('-') || accept('+')) {
       const arg = expression(depth + 1, 8)
       check(arg, op === 'NOT' ? 'BOOL' : 'DINT', line)
-      if (op === 'NOT') return { type: 'BOOL', op, right: arg, read: (m) => !arg.read(m) }
+      if (op === 'NOT')
+        return { type: 'BOOL', op, right: arg, read: (m, reads) => !evaluate(arg, m, reads) }
       return op === '-'
-        ? { type: 'DINT', read: (m) => dint(-Number(arg.read(m)), line) }
+        ? { type: 'DINT', read: (m, reads) => dint(-Number(evaluate(arg, m, reads)), line) }
         : { type: arg.type, read: arg.read }
     }
     const { index, type, name } = variable()
@@ -432,8 +442,8 @@ export function parseST(source: string): Program {
         left,
         right,
         type: level <= 5 ? 'BOOL' : time ? 'TIME' : 'DINT',
-        read: (m) => {
-          const value = calculate(op, left.read(m), right.read(m), line)
+        read: (m, reads) => {
+          const value = calculate(op, evaluate(left, m, reads), evaluate(right, m, reads), line)
           if (time && typeof value === 'number' && value < 0) fail(line, 'TIME 不能为负')
           return value
         },
@@ -449,14 +459,14 @@ export function parseST(source: string): Program {
     return test
   }
   function ifStatement(depth: number, rows: Row[], start: number): Statement {
-    const branches: { test: Expression['read']; run: Statement }[] = []
+    const branches: { test: Term; run: Statement }[] = []
     const paths: Branch[] = []
     do {
       const test = condition()
       const path: Branch = { test, rows: [] }
       paths.push(path)
       const run = statements(depth, ['ELSIF', 'ELSE', 'END_IF'], path.rows)
-      branches.push({ test: test.read, run })
+      branches.push({ test, run })
     } while (accept('ELSIF'))
     let otherwise: Statement | undefined
     if (accept('ELSE')) {
@@ -466,9 +476,9 @@ export function parseST(source: string): Program {
     }
     expect('END_IF')
     rows.push({ kind: 'if', start, end: token().offset + 1, branches: paths })
-    return (m) => {
-      for (const branch of branches) if (branch.test(m)) return branch.run(m)
-      otherwise?.(m)
+    return (m, reads) => {
+      for (const branch of branches) if (evaluate(branch.test, m, reads)) return branch.run(m, reads)
+      otherwise?.(m, reads)
     }
   }
   function caseStatement(depth: number, rows: Row[], start: number): Statement {
@@ -500,7 +510,7 @@ export function parseST(source: string): Program {
       tail,
       otherwise: otherwise && fallback,
     })
-    return (m) => (choices.get(Number(selector.read(m))) ?? otherwise)?.(m)
+    return (m, reads) => (choices.get(Number(evaluate(selector, m, reads))) ?? otherwise)?.(m, reads)
   }
   function destination(line: number) {
     const dest = variable()
@@ -563,9 +573,16 @@ export function parseST(source: string): Program {
       pt,
       outputs,
     })
-    const read = input.read
-    return (m) => {
-      callStandard(instance, m, Number(m[clock]), Boolean(read(m)), pt ? Number(pt.read(m)) : 0, line)
+    const trigger = input
+    return (m, reads) => {
+      callStandard(
+        instance,
+        m,
+        Number(m[clock]),
+        Boolean(evaluate(trigger, m, reads)),
+        pt ? Number(evaluate(pt, m, reads)) : 0,
+        line,
+      )
       for (const { slot, dest } of bindings) m[dest] = m[slot]
     }
   }
@@ -580,8 +597,8 @@ export function parseST(source: string): Program {
     const value = expression()
     check(value, dest.type, line)
     rows.push({ kind: 'write', start, end: token().offset + 1, operand, dest, value })
-    return (m) => {
-      m[dest.index] = value.read(m)
+    return (m, reads) => {
+      m[dest.index] = evaluate(value, m, reads)
     }
   }
   function statements(depth: number, ends: string[], rows: Row[], labels = false): Statement {
@@ -609,8 +626,8 @@ export function parseST(source: string): Program {
       expect(';')
     }
     if (openRegions.length) fail(openRegions.at(-1)!, 'REGION 缺少同一分支内的 END_REGION')
-    return (m) => {
-      for (const run of list) run(m)
+    return (m, reads) => {
+      for (const run of list) run(m, reads)
     }
   }
 
@@ -640,13 +657,11 @@ export function parseST(source: string): Program {
   }
   const body = statements(0, ['END_FUNCTION_BLOCK'], layout.rows)
   layout.bodyEnd = token().offset
-  const execute: Statement =
-    clock === -1
-      ? body
-      : (m) => {
-          body(m)
-          m[clock] = Number(m[clock]) + periodMs
-        }
+  const execute: Statement = (m, reads) => {
+    reads?.clear()
+    body(m, reads)
+    if (clock !== -1) m[clock] = Number(m[clock]) + periodMs
+  }
   const raw = source.slice(start, token().offset)
   const implementation = raw.trim()
   const executable = maskRegions(implementation, start + raw.length - raw.trimStart().length, regions)

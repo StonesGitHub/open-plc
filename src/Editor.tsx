@@ -350,6 +350,9 @@ export function Assistant({
   )
 }
 export function Editor({
+  replay,
+  locateLine,
+  locateNetwork,
   s,
   change,
   openImport,
@@ -362,6 +365,9 @@ export function Editor({
   tech,
   block,
 }: {
+  replay?: import('../shared/verification.ts').ReplayTarget
+  locateLine?: number
+  locateNetwork?: number
   block: () => void
   s: Station
   change: Change
@@ -474,7 +480,14 @@ export function Editor({
           导出源码
         </button>
       </div>
-      <Diagram source={s.source} tech={tech} save={(source) => change({ ...s, source })}>
+      <Diagram
+        replay={replay}
+        locateLine={locateLine}
+        locateNetwork={locateNetwork}
+        source={s.source}
+        tech={tech}
+        save={(source) => change({ ...s, source })}
+      >
         <div ref={numbers}>
           {s.source
             .split('\n')

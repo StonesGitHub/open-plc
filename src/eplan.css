@@ -1,0 +1,268 @@
+.ep-board {
+  width: 100%;
+  min-width: 0;
+  padding: 16px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.ep-header,
+.ep-actions,
+.ep-config,
+.ep-source,
+.ep-results,
+.ep-bottom,
+.ep-bottom > div,
+.ep-preview > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.ep-header,
+.ep-bottom,
+.ep-preview > div {
+  justify-content: space-between;
+}
+.ep-board small,
+.ep-board .ep-config,
+.ep-source span {
+  color: #536981;
+  font-size: 12px;
+}
+.ep-board .ep-config {
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.ep-config label {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ep-config select {
+  max-width: min(100%, 300px);
+  color: var(--ink);
+  font-size: 13px;
+}
+.ep-board .ep-summary {
+  font-size: 12px;
+  margin: 7px 0 12px;
+  line-height: 1.7;
+}
+.ep-hero {
+  display: flex;
+  align-items: flex-start;
+  padding: 26px;
+  gap: 16px;
+  background: #f5f9ff;
+  border: 1px dashed #bed2ee;
+  border-radius: 8px;
+}
+.ep-hero > svg {
+  flex: none;
+  color: var(--blue);
+}
+.ep-board .ep-hero p {
+  margin: 8px 0 12px;
+  max-width: 650px;
+}
+.ep-source {
+  margin-top: 14px;
+  background: var(--panel);
+  padding: 10px;
+  border-radius: 7px;
+}
+.ep-source b {
+  max-width: 100%;
+}
+.ep-source button {
+  margin-left: auto;
+}
+.ep-board .ep-error,
+.ep-board .ep-notice {
+  color: #934106;
+  background: #fff4e7;
+  margin: 12px 0;
+  padding: 9px 12px;
+  border-radius: 6px;
+}
+.ep-results {
+  padding: 12px 0;
+  gap: 5px;
+}
+.ep-results button {
+  padding: 0 9px;
+  height: 31px;
+  font-size: 12px;
+}
+.ep-board .ep-results input {
+  flex: 1 1 180px;
+  max-width: 280px;
+  min-width: 0;
+  margin-left: auto;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+}
+.ep-table {
+  overflow: auto;
+  max-height: 55vh;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.ep-table table {
+  min-width: 760px;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.ep-table th,
+.ep-table td {
+  padding: 9px 11px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.6;
+}
+.ep-table th {
+  background: #f5f8fc;
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  color: #4b6078;
+  font-weight: 600;
+}
+.ep-table th:first-child {
+  width: 16%;
+}
+.ep-table th:nth-child(4) {
+  width: 26%;
+}
+.ep-table th:last-child {
+  width: 18%;
+}
+.ep-table tr:last-child td {
+  border-bottom: 0;
+}
+.ep-table tr:hover td {
+  background: #f9fbfe;
+}
+.ep-table small,
+.ep-table code,
+.ep-table span {
+  display: block;
+}
+.ep-table code {
+  font-weight: 600;
+}
+.ep-table b[data-state] {
+  color: #3f5f88;
+}
+.ep-table b[data-state='冲突'] {
+  color: #b5331d;
+}
+.ep-table b[data-state='待核实'] {
+  color: #985200;
+}
+.ep-table b[data-state='字段相符'] {
+  color: #08774e;
+}
+.ep-table button.link {
+  display: block;
+  height: auto;
+  padding: 0;
+  text-align: left;
+  line-height: 1.7;
+  white-space: normal;
+}
+.ep-table summary {
+  margin: 0;
+  color: #485f73;
+}
+.ep-bottom {
+  margin-top: 11px;
+}
+.ep-preview {
+  max-width: 96vw;
+  max-height: 90vh;
+  padding: 0 12px 12px;
+  border: none;
+  border-radius: 8px;
+  overflow: auto;
+}
+.ep-preview::backdrop {
+  background: #10284499;
+}
+.ep-preview > div {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 9px 0;
+}
+.ep-preview canvas {
+  display: block;
+  width: min(1400px, 90vw);
+  height: auto;
+}
+@media (max-width: 760px) {
+  .ep-board {
+    padding: 10px;
+  }
+  .ep-config label,
+  .ep-board .ep-source button,
+  .ep-board .ep-results input {
+    margin-left: 0;
+  }
+  .ep-board .ep-hero {
+    padding: 13px;
+    gap: 9px;
+  }
+  .ep-hero > svg {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .ep-table table,
+  .ep-table tbody {
+    display: block;
+    min-width: 0;
+  }
+  .ep-table thead {
+    display: none;
+  }
+  .ep-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 5px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ep-table td {
+    display: block;
+    padding: 5px;
+    border: 0;
+  }
+  .ep-table td:first-child,
+  .ep-table td:last-child,
+  .ep-table td[data-label='核对结果'] {
+    grid-column: 1/-1;
+  }
+  .ep-table td:first-child span,
+  .ep-table td:first-child small,
+  .ep-table button.link {
+    display: inline-block;
+    margin-right: 6px;
+  }
+  .ep-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+  }
+}
